@@ -1,7 +1,9 @@
-import { ArrowRight, ImagePlus, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Clipboard, ImagePlus, ShieldCheck } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IMAGE_TYPES } from '../content'
 import { HistoryCard } from '../components/HistoryCards'
+import { useObjectUrl } from '../hooks/useObjectUrl'
 import type { HistoryEntry } from '../services/api'
 
 interface Props {
@@ -17,6 +19,10 @@ interface Props {
 }
 
 export function Home({ screenshot, attach, history, open, remove, deleting, historyLoading, historyError, sessions }: Props) {
+  const preview = useObjectUrl(screenshot)
+  const [dragged, setDragged] = useState(false)
+  const depth = useRef(0)
+  const picker = useRef<HTMLInputElement>(null)
   return (
     <div className="stack">
       <section className="home-heading">
@@ -26,15 +32,32 @@ export function Home({ screenshot, attach, history, open, remove, deleting, hist
         </div>
         <span className="session-badge"><strong>{sessions}</strong> {sessions === 1 ? 'sesión' : 'sesiones'}</span>
       </section>
-      <section className="card upload-card">
-        <div className="upload-icon"><ImagePlus size={32} strokeWidth={1.6} /></div>
+      <section
+        className={`card upload-card ${dragged ? 'is-dragged' : ''}`}
+        onDragEnter={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          event.preventDefault(); depth.current += 1; setDragged(true)
+        }}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }
+        }}
+        onDragLeave={() => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setDragged(false) }}
+        onDrop={(event) => {
+          event.preventDefault(); depth.current = 0; setDragged(false)
+          const file = event.dataTransfer.files[0]
+          if (file) attach(file)
+        }}
+      >
+        {preview ? <img className="upload-preview" src={preview} alt="Vista previa de la captura" />
+          : <div className="upload-icon"><ImagePlus size={32} strokeWidth={1.6} /></div>}
         <h2>{screenshot ? 'Captura adjunta' : 'Añade una captura'}</h2>
-        <p className="muted">{screenshot?.name ?? 'PNG, JPG o WebP'}</p>
-        <label className="action primary" htmlFor="image-upload">{screenshot ? 'Cambiar captura' : 'Elegir captura'} <ArrowRight size={18} /></label>
+        <p className="muted">{screenshot?.name ?? 'Arrastra una imagen PNG, JPG o WebP'}</p>
+        <button type="button" className="action primary" onClick={() => picker.current?.click()}>{screenshot ? 'Cambiar captura' : 'Elegir captura'} <ArrowRight size={18} /></button>
         <input
-          id="image-upload" className="sr-only" type="file" accept={IMAGE_TYPES}
+          ref={picker} id="image-upload" hidden type="file" accept={IMAGE_TYPES}
           onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) attach(file); event.currentTarget.value = '' }}
         />
+        {!screenshot && <p className="paste-hint muted"><Clipboard size={15} /> También puedes pegarla con <kbd>Ctrl</kbd> + <kbd>V</kbd></p>}
         <Link className="text-link" to="/contexto">{screenshot ? 'Ir al contexto' : 'Continuar sin captura'}</Link>
       </section>
       <section className="stack recent-section" aria-labelledby="recent-title">

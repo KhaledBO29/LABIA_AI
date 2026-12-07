@@ -29,3 +29,35 @@ button, textarea, input { font: inherit; }
 h1, h2, h3 { font-weight: 700; }
 h1 { font-size: 1.9rem; }
 h2 { font-size: 1.2rem; }
+
+.section-heading, .home-heading, .card-actions, .privacy-toggle, .capture-strip,
+.filter-list, .search-field, .audio-preview, .paste-hint { display: flex; align-items: center; gap: .65rem; }
+.section-heading, .home-heading { justify-content: space-between; }
+.card-actions, .filter-list { flex-wrap: wrap; }
+.upload-card, .voice-stage { display: grid; justify-items: center; gap: .7rem; text-align: center; }
+.upload-card.is-dragged { border-color: #7d3cff; }
+.upload-preview { max-height: 150px; border-radius: .5rem; }
+.capture-thumb { width: 58px; height: 58px; flex: none; object-fit: cover; display: grid; place-items: center; border-radius: .6rem; background: #292433; }
+.capture-strip > div:nth-child(2) { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.voice-card, .history-grid, .reply-grid, .template-grid { display: grid; gap: .75rem; }
+.voice-stage { position: relative; padding-block: 1rem; }
+.waveform { display: flex; align-items: center; justify-content: center; height: 44px; gap: 4px; }
+.waveform > span { width: 3px; border-radius: 9px; background: #a98bff; transform: scaleY(.4); }
+.is-recording .waveform > span { transform: scaleY(clamp(.35, .35 + var(--voice-level, 0), 1.25)); }
+.mic-button, .icon-button { display: inline-grid; place-items: center; border-radius: .75rem; min-width: 38px; min-height: 38px; }
+.mic-button { border-radius: 50%; background: #7d3cff; width: 58px; height: 58px; }
+.audio-preview > audio { width: 100%; min-width: 0; }
+.privacy-toggle > span { flex: 1; }
+.privacy-toggle small, .history-preview, .reply-message, .reply-subtext { display: block; margin-block: .5rem; }
+.privacy-preview { position: relative; padding: 1rem 0; }
+.privacy-preview span { display: flex; align-items: center; gap: .5rem; }
+.search-field { padding: .75rem; background: #151519; border: 1px solid #ffffff24; border-radius: .75rem; }
+.search-field input { flex: 1; min-width: 0; color: inherit; background: transparent; }
+.detected-context p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.badge { display: inline-flex; align-items: center; gap: .5rem; padding: .3rem .6rem; border-radius: 999px; background: #2b2140; color: #d0bcff; font-size: .8rem; }
+.badge-dot { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.text-link, .back-link { color: #d0bcff; }
+.back-link { display: inline-flex; align-items: center; gap: .4rem; }
+.danger { color: #ffb4ab; }
+.brand, .bottom-nav a { display: inline-flex; align-items: center; gap: .45rem; }
+.session-badge { white-space: nowrap; font-size: .85rem; }

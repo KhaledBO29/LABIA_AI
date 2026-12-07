@@ -1,11 +1,13 @@
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { modeDetails } from '../content'
-import type { AnalysisResponse, Mode } from '../services/api'
+import { ReplyCard } from '../components/ReplyCard'
+import type { AnalysisResponse, Intensity, Mode } from '../services/api'
 
 export interface ResultData {
   result: AnalysisResponse
   mode: Mode
+  intensity: Intensity
 }
 
 export function Results({ data, regenerate, busy }: { data: ResultData | null; regenerate?: () => void; busy: boolean }) {
@@ -19,14 +21,17 @@ export function Results({ data, regenerate, busy }: { data: ResultData | null; r
       </header>
       <div className="reply-grid">
         {data.result.replies.map((reply, index) => (
-          <article className="card reply-card" key={`${index}-${reply.approach}`}>
-            <span className="badge">{reply.approach}</span>
-            <p className="reply-message">«{reply.suggested_message}»</p>
-            <p className="muted">{reply.subtext}</p>
-          </article>
+          <ReplyCard reply={reply} ordinal={index} key={`${index}-${reply.suggested_message}`} />
         ))}
       </div>
       {regenerate && <button type="button" className="action regenerate" disabled={busy} onClick={regenerate}><RefreshCw size={17} /> {busy ? 'Generando…' : 'Volver a generar'}</button>}
+      {(data.result.chat_transcription || data.result.audio_context_summary) && (
+        <details className="card detected-context">
+          <summary>Ver contexto detectado</summary>
+          {data.result.chat_transcription && <><h2>Chat transcrito</h2><p>{data.result.chat_transcription}</p></>}
+          {data.result.audio_context_summary && <><h2>Resumen de audio</h2><p>{data.result.audio_context_summary}</p></>}
+        </details>
+      )}
     </div>
   )
 }
