@@ -42,6 +42,13 @@ button, textarea, input { font: inherit; }
 .page { width: min(100% - 40px, 960px); margin-inline: auto; padding: 24px 0 calc(110px + env(safe-area-inset-bottom)); }
 .page > .alert { margin-bottom: 1rem; }
 
+.auth-screen { display: grid; min-height: 100dvh; place-items: center; padding: 1rem; }
+.auth-card { display: grid; gap: .9rem; width: min(100%, 390px); }
+.auth-card h1, .auth-card p { margin: 0; }
+.auth-card label { display: grid; gap: .4rem; font-size: .88rem; }
+.auth-card input { min-height: 44px; padding: .65rem .75rem; border: 1px solid var(--stroke); border-radius: .65rem; background: #ffffff08; color: var(--text); }
+.auth-submit { width: 100%; }
+
 .bottom-nav {
   position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: repeat(3, 1fr);
   gap: .35rem; padding: 8px .8rem calc(8px + env(safe-area-inset-bottom)); background: #19191d;

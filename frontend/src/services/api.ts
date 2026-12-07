@@ -31,7 +31,10 @@ export interface HistoryEntry {
   result: AnalysisResponse
 }
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/+$/, '')
+const baseUrl = (
+  import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')
+).replace(/\/+$/, '')
+const TOKEN_KEY = 'labia-ai-access-token'
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string) {
@@ -41,13 +44,20 @@ export class ApiError extends Error {
 
 async function request(path: string, init?: RequestInit) {
   let response: Response
+  const headers = new Headers(init?.headers)
+  const token = sessionStorage.getItem(TOKEN_KEY)
+  if (token && path !== '/auth/login') headers.set('Authorization', `Bearer ${token}`)
   try {
-    response = await fetch(`${baseUrl}/api/v1${path}`, { cache: 'no-store', ...init })
+    response = await fetch(`${baseUrl}/api/v1${path}`, { ...init, cache: 'no-store', headers })
   } catch (error) {
     if (init?.signal?.aborted) throw error
     throw new Error('No pudimos conectar con Labia AI. Revisa que el servidor esté disponible.')
   }
 
+  if (response.status === 401 && token) {
+    sessionStorage.removeItem(TOKEN_KEY)
+    window.dispatchEvent(new Event('labia-auth-required'))
+  }
   if (!response.ok) {
     const error: { detail?: unknown } | null = await response.json().catch(() => null)
     throw new ApiError(
@@ -59,6 +69,15 @@ async function request(path: string, init?: RequestInit) {
 }
 
 export const api = {
+  async login(password: string): Promise<void> {
+    const response = await request('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    })
+    const body = await response.json() as { access_token: string }
+    sessionStorage.setItem(TOKEN_KEY, body.access_token)
+  },
   async health(signal?: AbortSignal): Promise<{ status: 'ok' }> {
     return (await request('/health', { signal })).json()
   },

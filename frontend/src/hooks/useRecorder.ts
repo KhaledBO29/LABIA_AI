@@ -5,7 +5,7 @@ export const MAX_RECORDING_SECONDS = 120
 type RecordingState = 'idle' | 'requesting' | 'recording' | 'processing'
 
 function originalRecording(blob: Blob) {
-  const mimeType = blob.type.split(';', 1)[0].toLowerCase()
+  const mimeType = (blob.type.split(';', 1)[0] ?? '').toLowerCase()
   const extension = mimeType === 'audio/webm' ? 'webm'
     : mimeType === 'audio/ogg' ? 'ogg'
       : mimeType === 'audio/mp4' ? 'm4a' : ''
@@ -70,7 +70,7 @@ export function useRecorder(onFile: (file: File) => void, onError: (message: str
         if (current.current !== capture) return
         analyser.getByteTimeDomainData(samples)
         let power = 0
-        for (const sample of samples) power += ((sample - 128) / 128) ** 2
+        for (const sample of samples) power += (((sample ?? 128) - 128) / 128) ** 2
         const level = Math.min(1, Math.sqrt(power / samples.length) * 5)
         meter.current?.style.setProperty('--voice-level', String(level))
         capture.frame = requestAnimationFrame(render)

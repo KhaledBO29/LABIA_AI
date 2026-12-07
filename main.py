@@ -1,12 +1,13 @@
 from collections.abc import AsyncIterator
 from contextlib import ExitStack, asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import sessionmaker
 from starlette.concurrency import run_in_threadpool
 
 from api.analysis import router as analysis_router
+from api.auth import router as auth_router
 from api.health import router as health_router
 from api.history import router as history_router
 from core.config import Settings
@@ -14,6 +15,7 @@ from core.database import create_database_engine
 from models.history import Base
 from services.ai import AIService, PipelineAIService
 from services.audio import AudioContextService
+from services.auth import verify_access_token
 from services.model_client import ChatCompletionsClient
 from services.replies import ReplyGeneratorService
 from services.vision import build_vision_service
@@ -40,12 +42,15 @@ def create_app(
 
     app = FastAPI(title="Labia AI", version="1.0.0", lifespan=lifespan)
     app.state.settings = settings
+    app.add_middleware(_AccessTokenMiddleware, settings=settings)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST", "DELETE"],
-        allow_headers=["Content-Type"],
+        allow_origin_regex=settings.cors_origin_regex,
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
+    app.include_router(auth_router, prefix="/api/v1/auth")
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(
         analysis_router,
@@ -55,6 +60,41 @@ def create_app(
     )
     app.include_router(history_router, prefix="/api/v1")
     return app
+
+
+class _AccessTokenMiddleware:
+    def __init__(self, app, *, settings: Settings):
+        self.app = app
+        self.settings = settings
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        method = scope.get("method", "GET")
+        if method == "OPTIONS" or path in {"/api/v1/health", "/api/v1/auth/login"}:
+            await self.app(scope, receive, send)
+            return
+
+        password = self.settings.app_access_password
+        session_secret = self.settings.app_session_secret
+        if password is not None or session_secret is not None:
+            headers = {key.lower(): value for key, value in scope.get("headers", [])}
+            authorization = headers.get(b"authorization", b"").decode("latin1")
+            scheme, _, token = authorization.partition(" ")
+            valid = (
+                scheme.lower() == "bearer"
+                and session_secret is not None
+                and verify_access_token(token, session_secret.get_secret_value())
+            )
+            if not valid:
+                response = JSONResponse({"detail": "Inicia sesión para usar Labia AI."}, status_code=401)
+                await response(scope, receive, send)
+                return
+
+        await self.app(scope, receive, send)
 
 
 def _build_ai_service(settings: Settings, resources: ExitStack) -> PipelineAIService:

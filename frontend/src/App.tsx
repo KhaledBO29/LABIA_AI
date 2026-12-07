@@ -1,5 +1,5 @@
 import { History, MessageCircle, Settings, ShieldCheck } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EMPTY_DRAFT } from './content'
 import { validateFile } from './media'
@@ -19,7 +19,7 @@ function readFavorites(): string[] {
   } catch { return [] }
 }
 
-export function App() {
+function AppWorkspace() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
@@ -186,4 +186,56 @@ export function App() {
       </nav>
     </div>
   )
+}
+
+export function App() {
+  const [authenticated, setAuthenticated] = useState(() =>
+    import.meta.env.DEV || Boolean(sessionStorage.getItem('labia-ai-access-token')),
+  )
+  const [password, setPassword] = useState('')
+  const [loginError, setLoginError] = useState('')
+  const [loginBusy, setLoginBusy] = useState(false)
+
+  useEffect(() => {
+    const expireSession = () => {
+      setAuthenticated(false)
+      setLoginError('La sesión venció. Ingresa la contraseña otra vez.')
+    }
+    window.addEventListener('labia-auth-required', expireSession)
+    return () => window.removeEventListener('labia-auth-required', expireSession)
+  }, [])
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setLoginBusy(true)
+    setLoginError('')
+    try {
+      await api.login(password)
+      setPassword('')
+      setAuthenticated(true)
+    } catch (failure) {
+      setLoginError(failure instanceof Error ? failure.message : 'No se pudo iniciar sesión.')
+    } finally {
+      setLoginBusy(false)
+    }
+  }
+
+  if (!authenticated) {
+    return (
+      <main className="auth-screen">
+        <form className="card auth-card" onSubmit={signIn}>
+          <h1>Labia AI</h1>
+          <p className="muted">Ingresa la contraseña de acceso para continuar.</p>
+          <label>
+            <span>Contraseña</span>
+            <input autoComplete="current-password" autoFocus required type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          </label>
+          {loginError && <p className="alert" role="alert">{loginError}</p>}
+          <button className="action primary auth-submit" disabled={loginBusy} type="submit">{loginBusy ? 'Ingresando…' : 'Entrar'}</button>
+        </form>
+      </main>
+    )
+  }
+
+  return <AppWorkspace />
 }
