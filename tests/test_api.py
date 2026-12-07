@@ -44,7 +44,9 @@ def models(monkeypatch):
         body = json.loads(request.content)
         state.calls.append((request.url, body))
         assert request.url.path == "/v1/chat/completions"
-        assert body["response_format"] == {"type": "json_object"}
+        assert body["response_format"]["type"] == "json_schema"
+        assert body["response_format"]["json_schema"]["strict"] is True
+        assert body["response_format"]["json_schema"]["schema"]["type"] == "object"
         if state.failure == "timeout":
             raise httpx2.ReadTimeout("detalle privado", request=request)
         if state.failure == "unavailable":

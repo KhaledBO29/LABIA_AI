@@ -62,7 +62,14 @@ class ChatCompletionsClient:
                         {"role": "system", "content": system},
                         {"role": "user", "content": content},
                     ],
-                    "response_format": {"type": "json_object"},
+                    "response_format": {
+                        "type": "json_schema",
+                        "json_schema": {
+                            "name": output.__name__,
+                            "strict": True,
+                            "schema": output.model_json_schema(),
+                        },
+                    },
                     "temperature": temperature,
                     "max_tokens": max_tokens,
                 },
