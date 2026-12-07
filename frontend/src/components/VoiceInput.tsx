@@ -1,4 +1,5 @@
 import { Mic, Paperclip, Square, X } from 'lucide-react'
+import { useRef } from 'react'
 import { AUDIO_TYPES } from '../content'
 import { useObjectUrl } from '../hooks/useObjectUrl'
 import { MAX_RECORDING_SECONDS, useRecorder } from '../hooks/useRecorder'
@@ -18,6 +19,7 @@ export function VoiceInput({ file, attach, clear, onError, busy, setRecording }:
   setRecording: (active: boolean) => void
 }) {
   const source = useObjectUrl(file)
+  const picker = useRef<HTMLInputElement>(null)
   const recorder = useRecorder(
     (audio) => { attach(audio); setRecording(false) },
     (message) => { onError(message); if (message) setRecording(false) },
@@ -53,11 +55,11 @@ export function VoiceInput({ file, attach, clear, onError, busy, setRecording }:
           <button type="button" className="icon-button" onClick={clear} aria-label="Quitar audio" disabled={busy || recording || pending}><X size={18} /></button>
         </div>
       )}
-      <label className="action attachment-button">
+      <button type="button" className="action attachment-button" disabled={busy || recording || pending} onClick={() => picker.current?.click()}>
         <Paperclip size={16} /> {file ? 'Cambiar archivo de audio' : 'Adjuntar archivo'}
-        <input type="file" accept={AUDIO_TYPES} className="sr-only" disabled={busy || recording || pending}
-          onChange={(event) => { const selected = event.currentTarget.files?.[0]; if (selected) attach(selected); event.currentTarget.value = '' }} />
-      </label>
+      </button>
+      <input ref={picker} type="file" accept={AUDIO_TYPES} hidden disabled={busy || recording || pending}
+        onChange={(event) => { const selected = event.currentTarget.files?.[0]; if (selected) attach(selected); event.currentTarget.value = '' }} />
     </section>
   )
 }

@@ -38,7 +38,7 @@ def create_app(
         finally:
             await run_in_threadpool(engine.dispose)
 
-    app = FastAPI(title="VibeReply", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Labia AI", version="1.0.0", lifespan=lifespan)
     app.state.settings = settings
     app.add_middleware(
         CORSMiddleware,

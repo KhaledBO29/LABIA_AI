@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 76" fill="none">
+  <defs>
+    <linearGradient id="brand" x1="8" y1="57" x2="70" y2="21" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7D3CFF"/>
+      <stop offset=".48" stop-color="#AD65F9"/>
+      <stop offset="1" stop-color="#FF5E7E"/>
+    </linearGradient>
+    <clipPath id="lips">
+      <path d="M5 41c8-4 14-15 21-15 4 0 7 4 11 4s7-4 11-4c7 0 12 10 22 15-12 10-21 18-33 18S15 51 5 41Z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#lips)" fill="url(#brand)">
+    <rect x="5" y="19" width="4" height="43" rx="2"/><rect x="11" y="19" width="4" height="43" rx="2"/>
+    <rect x="17" y="19" width="4" height="43" rx="2"/><rect x="23" y="19" width="4" height="43" rx="2"/>
+    <rect x="29" y="19" width="4" height="43" rx="2"/><rect x="35" y="19" width="4" height="43" rx="2"/>
+    <rect x="41" y="19" width="4" height="43" rx="2"/><rect x="47" y="19" width="4" height="43" rx="2"/>
+    <rect x="53" y="19" width="4" height="43" rx="2"/><rect x="59" y="19" width="4" height="43" rx="2"/>
+    <rect x="65" y="19" width="4" height="43" rx="2"/>
+    <path d="M5 41c11 5 20-3 32 1 11-4 21 4 33-1" stroke="#121216" stroke-width="2.7" stroke-linecap="round"/>
+  </g>
+  <path d="M62 9c1 6 3 8 9 9-6 1-8 3-9 9-1-6-3-8-9-9 6-1 8-3 9-9Z" fill="#FFA1B5"/>
+  <circle cx="51" cy="13" r="1.5" fill="#C6AAFF"/>
+</svg>
