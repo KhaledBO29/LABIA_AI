@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { modeDetails, TEMPLATES } from '../content'
 import { CopyButton } from '../components/CopyButton'
 import { HistoryCard } from '../components/HistoryCards'
+import { SkeletonCards } from '../components/SkeletonCards'
 import type { HistoryEntry } from '../services/api'
 
 type Filter = 'Recientes' | 'Guardados' | 'Plantillas'
@@ -52,7 +53,7 @@ export function HistoryView({ entries, busy, error, open, remove, deleting, save
         <section className="stack history-section">
           <div className="section-heading"><h2>Conversaciones y respuestas</h2><span className="muted text-sm">{filtered.length} {filtered.length === 1 ? 'elemento' : 'elementos'}</span></div>
           {error && <p className="alert" role="alert">{error}</p>}
-          {busy && <p role="status">Cargando historial…</p>}
+          {busy && <SkeletonCards label="Cargando historial" />}
           {!busy && !error && !filtered.length && (
             <div className="card empty-recent">
               <HistoryIcon size={20} /><p className="muted">{search ? 'No encontramos coincidencias.' : filter === 'Guardados' ? 'Aún no has guardado favoritos.' : 'Todavía no hay conversaciones guardadas.'}</p>

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { INTENSITIES, MODES } from '../content'
 import { VoiceInput } from '../components/VoiceInput'
+import { SkeletonCards } from '../components/SkeletonCards'
 import { useObjectUrl } from '../hooks/useObjectUrl'
 import { validateFile } from '../media'
 import type { Draft } from '../services/api'
@@ -72,6 +73,7 @@ export function Context({ draft, update, busy, generate, onError }: Props) {
             <input type="checkbox" checked={draft.ephemeral} disabled={busy} onChange={(event) => update({ ephemeral: event.target.checked })} />
           </label>
           <button type="submit" className="action primary generate-button" disabled={!ready || busy || recording}><Sparkles size={19} /> {busy ? 'Generando respuestas…' : 'Generar respuestas'}</button>
+          {busy && <SkeletonCards label="Generando respuestas" count={1} />}
         </div>
       </div>
     </form>

@@ -1,4 +1,4 @@
-import { AudioLines, History, MessageCircle, Settings, ShieldCheck } from 'lucide-react'
+import { History, MessageCircle, Settings, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EMPTY_DRAFT } from './content'
@@ -152,8 +152,11 @@ export function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to="/" className="brand" aria-label="Labia AI, inicio"><AudioLines size={23} /><span>Labia AI</span></Link>
-        <Link className="header-settings" to="/ajustes" aria-label="Ajustes"><Settings size={21} /></Link>
+        <div className="topbar-inner">
+          <Link to="/" className="brand-mark" aria-label="Labia AI, inicio"><img src={`${import.meta.env.BASE_URL}labia-mark.svg`} alt="" width={40} height={40} /></Link>
+          <Link to="/" className="brand-title">Labia AI</Link>
+          <Link className="header-settings" to="/ajustes" aria-label="Ajustes"><Settings size={21} /></Link>
+        </div>
       </header>
       <main id="main" className="page">
         {error && <p className="alert" role="alert">{error}</p>}
@@ -177,7 +180,7 @@ export function App() {
         </Routes>
       </main>
       <nav className="bottom-nav" aria-label="Navegación principal">
-        <NavLink to="/" end><MessageCircle size={20} /> Chat</NavLink>
+        <NavLink to="/" end className={pathname === '/' || pathname === '/contexto' || pathname === '/resultados' ? 'active' : undefined}><MessageCircle size={20} /> Chat</NavLink>
         <NavLink to="/historial"><History size={20} /> History</NavLink>
         <NavLink to="/ajustes"><Settings size={20} /> Settings</NavLink>
       </nav>

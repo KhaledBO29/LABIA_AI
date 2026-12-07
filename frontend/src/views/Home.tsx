@@ -1,8 +1,9 @@
-import { ArrowRight, Clipboard, ImagePlus, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Clipboard, ImagePlus, ShieldCheck, Zap } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IMAGE_TYPES } from '../content'
 import { HistoryCard } from '../components/HistoryCards'
+import { SkeletonCards } from '../components/SkeletonCards'
 import { useObjectUrl } from '../hooks/useObjectUrl'
 import type { HistoryEntry } from '../services/api'
 
@@ -27,10 +28,10 @@ export function Home({ screenshot, attach, history, open, remove, deleting, hist
     <div className="stack">
       <section className="home-heading">
         <div>
-          <h1>Sube la captura<br className="hero-break" /> del chat</h1>
+          <h1>Sube la captura<br className="hero-break" /> <span className="gradient-text">del chat</span></h1>
           <p className="muted">WhatsApp, Instagram, Tinder o donde siga la conversación.</p>
         </div>
-        <span className="session-badge"><strong>{sessions}</strong> {sessions === 1 ? 'sesión' : 'sesiones'}</span>
+        <span className="session-badge" title="Análisis completados durante esta sesión del navegador"><Zap size={14} /><strong>{sessions}</strong> {sessions === 1 ? 'sesión' : 'sesiones'}</span>
       </section>
       <section
         className={`card upload-card ${dragged ? 'is-dragged' : ''}`}
@@ -66,7 +67,7 @@ export function Home({ screenshot, attach, history, open, remove, deleting, hist
           <Link className="text-link" to="/historial">Ver historial <ArrowRight size={15} /></Link>
         </div>
         {historyError && <p className="alert" role="alert">{historyError}</p>}
-        {historyLoading && <p role="status">Cargando historial…</p>}
+        {historyLoading && <SkeletonCards label="Cargando historial" />}
         {!historyLoading && !historyError && history.length === 0 && (
           <div className="card empty-recent"><ShieldCheck size={19} /><p className="muted">Tus sesiones guardadas aparecerán aquí con la vista previa oculta.</p></div>
         )}
