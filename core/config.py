@@ -21,3 +21,6 @@ class Settings(BaseSettings):
     tesseract_command: str = "tesseract"
     tesseract_language: str = "spa"
     ocr_timeout_seconds: PositiveFloat = 20
+    whisper_model: str = "base"
+    whisper_device: Literal["cpu", "cuda"] = "cpu"
+    whisper_compute_type: str = "int8"
