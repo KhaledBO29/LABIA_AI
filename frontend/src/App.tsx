@@ -153,7 +153,7 @@ export function App() {
     <div className="shell">
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand-mark" aria-label="Labia AI, inicio"><img src={`${import.meta.env.BASE_URL}labia-mark.svg`} alt="" width={40} height={40} /></Link>
+          <Link to="/" className="brand-mark" aria-label="Labia AI, inicio"><img src={`${import.meta.env.BASE_URL}labia-mark.png`} alt="" width={40} height={40} /></Link>
           <Link to="/" className="brand-title">Labia AI</Link>
           <Link className="header-settings" to="/ajustes" aria-label="Ajustes"><Settings size={21} /></Link>
         </div>
