@@ -1,24 +1,41 @@
-# VibeReply
+# Labia AI
 
-Backend para generar de tres a cuatro respuestas de chat en español a partir de una captura, una nota de voz o texto. La Fase 2 extrae los mensajes y el tono de la captura, transcribe el audio con Whisper y conecta ese contexto con un modelo de lenguaje abierto.
+Labia AI genera de tres a cuatro respuestas de chat en español a partir de una captura, una nota de voz o texto. El frontend de React ofrece sugerencias según la vibra y el tono elegidos. FastAPI extrae los mensajes de la captura, transcribe el audio con Whisper y envía el contexto a un modelo de lenguaje abierto.
 
 ## Levantamiento local
 
-Requisitos de desarrollo — Python 3.11 o superior y Git.
+Requisitos de desarrollo — Python 3.11 o superior, Node.js 20.19 o 22.12 en adelante y Git. Levanta Ollama o vLLM siguiendo la sección [Modelos locales](#modelos-locales).
 
 ```powershell
+# Terminal del backend, desde la raíz.
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 .\.venv\Scripts\python -m uvicorn main:app --reload
 ```
 
-En macOS o Linux usa `.venv/bin/python` y `cp .env.example .env`. La API arranca en `http://127.0.0.1:8000` y publica su documentación interactiva en `/docs`. Puedes consultar el healthcheck al arrancar. Para analizar una consulta, levanta primero uno de los servidores de modelos de la sección siguiente.
+En macOS o Linux usa `.venv/bin/python` y `cp .env.example .env`. La API arranca en `http://127.0.0.1:8000` y publica su documentación interactiva en `/docs`.
+
+```powershell
+# Terminal del frontend, desde la raíz.
+Set-Location frontend
+Copy-Item .env.example .env
+npm ci
+npm run dev
+```
+
+Abre `http://localhost:5173`. En `frontend/.env`, `VITE_API_BASE_URL` apunta al origen de FastAPI (por defecto, `http://localhost:8000`). Si cambias el origen del frontend, agrégalo a `CORS_ORIGINS` en el archivo `.env` de la raíz.
+
+En **Chat** puedes arrastrar o elegir una captura, pegarla con Ctrl+V o continuar con texto o una nota de voz. **Contexto del chat** muestra la captura, permite escuchar la grabación antes de enviarla y ofrece el modo privado. El micrófono requiere permiso y un contexto seguro como localhost o HTTPS. El frontend convierte las grabaciones del navegador a WAV, con un máximo de dos minutos por nota.
+
+En **Mejores respuestas**, «Más corto» muestra la primera frase completa cuando hay varias. «Copiar» copia la versión visible y «Volver a generar» reutiliza el contexto de la consulta. El historial permite abrir, borrar o marcar consultas como favoritas. Los favoritos guardan solo sus identificadores en el navegador. El contador de sesiones refleja los análisis completados en la pestaña actual.
+
+Para servir una compilación de producción, ejecuta `npm run build` en `frontend/` y sirve `frontend/dist/`. Configura el servidor estático para devolver `index.html` al abrir rutas de la aplicación como `/contexto` o `/historial`. Puedes previsualizar la compilación localmente con `npm run preview` desde la misma carpeta.
 
 | Variable | Valor predeterminado | Uso |
 | --- | --- | --- |
 | `DATABASE_URL` | `sqlite:///./vibereply.db` | SQLite local. Para usar PostgreSQL, crea primero la base y configura una URL con el esquema `postgresql+psycopg://`. |
-| `CORS_ORIGINS` | `["http://localhost:3000","http://localhost:5173"]` | Lista JSON de orígenes web permitidos. |
+| `CORS_ORIGINS` | `["http://localhost:3000","http://localhost:5173","http://127.0.0.1:5173"]` | Lista JSON de orígenes web permitidos. |
 | `MAX_IMAGE_BYTES` | 10485760 | Tamaño máximo por captura (10 MiB). |
 | `MAX_AUDIO_BYTES` | 26214400 | Tamaño máximo por nota de voz (25 MiB). |
 | `AI_BASE_URL` | `http://127.0.0.1:11434/v1` | URL base compatible con OpenAI. El cliente añade `/chat/completions`. |
@@ -76,7 +93,7 @@ VISION_BASE_URL=http://127.0.0.1:8001/v1
 VISION_MODEL=Qwen/Qwen2.5-VL-7B-Instruct
 ```
 
-En este ejemplo, inicia FastAPI con `--port 8080` para dejar el puerto 8000 al servidor de texto.
+En este ejemplo, inicia FastAPI con `--port 8080` y cambia `VITE_API_BASE_URL` a `http://localhost:8080` en `frontend/.env`.
 
 ### Whisper
 
@@ -127,6 +144,7 @@ El historial guarda modo, intensidad, texto y resultado de las consultas persist
 | `models/` | Define el modelo de historial con SQLAlchemy. |
 | `services/` | Valida multimedia, persiste consultas y orquesta visión, audio y generación a través de `AIService`. |
 | `tests/` | Contiene pruebas unitarias y de integración. |
+| `frontend/` | App móvil primero en React, TypeScript, Vite y Tailwind CSS. `src/services/api.ts` centraliza las llamadas a FastAPI. |
 
 La ruta de análisis entrega los flujos validados al puerto `AIService`. `VisionService` reconstruye los mensajes por orden visual, identifica los interlocutores y estima el tono de la contraparte. `AudioContextService` transcribe la nota y busca frases que indiquen qué pasó antes, cuál es el objetivo y cómo se siente el usuario. `ReplyGeneratorService` recibe ese contexto y el texto opcional, adapta sus instrucciones al modo y la intensidad y valida que el LLM devuelva un JSON con tres o cuatro opciones distintas. `create_app(ai_service=...)` permite inyectar un proveedor alternativo.
 
@@ -135,6 +153,8 @@ La ruta de análisis entrega los flujos validados al puerto `AIService`. `Vision
 ```powershell
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python -m pytest -q
+npm --prefix frontend ci
+npm --prefix frontend run build
 ```
 
 Las pruebas usan archivos generados durante la ejecución y una base SQLite temporal. Simulan las llamadas HTTP, el proceso de Tesseract y el modelo Whisper. Cubren el pipeline multipart, el fallback, los prompts por modo e intensidad, la validación de salidas, la limpieza de archivos y el historial normal y efímero.
@@ -147,6 +167,8 @@ Las pruebas usan archivos generados durante la ejecución y una base SQLite temp
 - La entrega integra `develop` en `main` con `git merge --no-ff develop -m "Merge develop into main: entrega Fase 1 (v0.1.0-core-backend)"`.
 - La Fase 2 integra, en orden, `feature/04-pipeline-vision-ocr-chat`, `feature/05-transcripcion-audio-whisper` y `feature/06-motor-respuestas-open-source`.
 - La entrega integra `develop` en `main` con `git merge --no-ff develop -m "Merge develop into main: entrega Fase 2 (v0.2.0-ai-engine)"`.
+- La Fase 3 integra, en orden, `feature/07-frontend-base-conexion-api`, `feature/08-interfaz-captura-audio-ux` y `feature/09-diseno-visual-pulido-final`.
+- La entrega integra `develop` en `main` con `git merge --no-ff develop -m "Merge develop into main: entrega Fase 3 (v1.0.0-labia-ai)"`.
 
 ```bash
 git log --graph --oneline --all
