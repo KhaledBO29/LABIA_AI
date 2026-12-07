@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import PurePath
 from typing import BinaryIO
 
+import av
 from fastapi import UploadFile
 from mutagen import File as read_audio
 from mutagen import MutagenError
@@ -25,6 +26,7 @@ AUDIO_FORMATS = {
     ".mp3": ([MP3], {"audio/mpeg", "audio/mp3"}),
     ".wav": ([WAVE], {"audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave"}),
     ".m4a": ([MP4], {"audio/mp4", "audio/m4a", "audio/x-m4a", "video/mp4"}),
+    ".webm": (None, {"audio/webm", "video/webm", "audio/webm;codecs=opus"}),
 }
 MAX_IMAGE_PIXELS = 25_000_000
 
@@ -76,6 +78,10 @@ def validate_upload(upload: UploadFile, *, image: bool, max_bytes: int) -> Media
     try:
         if image:
             _validate_image(stream, expected_format)
+        elif extension == ".webm":
+            with av.open(stream, mode="r") as container:
+                if not container.streams.audio:
+                    raise ValueError("El WebM carece de una pista de audio.")
         else:
             audio = read_audio(stream, options=expected_format)
             if audio is None or audio.info.length <= 0:
@@ -84,7 +90,14 @@ def validate_upload(upload: UploadFile, *, image: bool, max_bytes: int) -> Media
         raise
     except Image.DecompressionBombError as exc:
         raise MediaTooLarge("La captura excede el límite de 25 millones de píxeles.") from exc
-    except (Image.UnidentifiedImageError, MutagenError, OSError, SyntaxError, ValueError) as exc:
+    except (
+        Image.UnidentifiedImageError,
+        MutagenError,
+        OSError,
+        SyntaxError,
+        ValueError,
+        av.error.FFmpegError,
+    ) as exc:
         raise InvalidMedia("El contenido no corresponde a un archivo válido del formato declarado.") from exc
     finally:
         stream.seek(0)

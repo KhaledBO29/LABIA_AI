@@ -4,6 +4,15 @@ import { encodeRecording } from '../media'
 export const MAX_RECORDING_SECONDS = 120
 type RecordingState = 'idle' | 'requesting' | 'recording' | 'processing'
 
+function originalRecording(blob: Blob) {
+  const mimeType = blob.type.split(';', 1)[0].toLowerCase()
+  const extension = mimeType === 'audio/webm' ? 'webm'
+    : mimeType === 'audio/ogg' ? 'ogg'
+      : mimeType === 'audio/mp4' ? 'm4a' : ''
+  if (!extension || !blob.size) throw new Error('Formato de grabación no compatible.')
+  return new File([blob], `nota-de-voz.${extension}`, { type: mimeType })
+}
+
 interface Capture {
   stream?: MediaStream
   recorder?: MediaRecorder
@@ -74,7 +83,7 @@ export function useRecorder(onFile: (file: File) => void, onError: (message: str
 
   async function start() {
     if (current.current) return
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !window.OfflineAudioContext) {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       onError('La grabación necesita un navegador compatible en HTTPS o localhost. Puedes adjuntar un audio.')
       return
     }
@@ -107,7 +116,13 @@ export function useRecorder(onFile: (file: File) => void, onError: (message: str
         release(capture)
         setState('processing')
         try {
-          const file = await encodeRecording(new Blob(chunks, { type: recorder.mimeType }))
+          const recording = new Blob(chunks, { type: recorder.mimeType })
+          let file: File
+          try {
+            file = await encodeRecording(recording)
+          } catch {
+            file = originalRecording(recording)
+          }
           if (current.current === capture) onFile(file)
         } catch {
           if (current.current === capture) onError('No pudimos preparar el audio. Graba otra vez o adjunta un archivo.')

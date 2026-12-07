@@ -19,7 +19,7 @@ export const EMPTY_DRAFT: Draft = {
 }
 
 export const IMAGE_TYPES = '.png,.jpg,.jpeg,.webp'
-export const AUDIO_TYPES = '.ogg,.mp3,.wav,.m4a'
+export const AUDIO_TYPES = '.ogg,.mp3,.wav,.m4a,.webm'
 
 export function modeDetails(mode: Mode) {
   return MODES.find((item) => item.value === mode) ?? MODES[0]

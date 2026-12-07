@@ -47,6 +47,7 @@ Para servir una compilación de producción, ejecuta `npm run build` en `fronten
 | `VISION_BASE_URL` | `AI_BASE_URL` | URL base alternativa para visión cuando los modelos corren en servidores separados. |
 | `TESSERACT_COMMAND` | `tesseract` | Ejecutable del OCR local, en el PATH o con ruta absoluta. |
 | `TESSERACT_LANGUAGE` | `spa` | Paquete de idioma de Tesseract. |
+| `TESSDATA_PREFIX` | Automatico | Carpeta de datos de Tesseract. Usala cuando los archivos de idioma y configuracion esten fuera de la instalacion. |
 | `OCR_TIMEOUT_SECONDS` | 20 | Tiempo máximo en segundos para el proceso de OCR. |
 | `WHISPER_MODEL` | `base` | Modelo multilingüe de faster-whisper, como `base` o `small`. También admite una carpeta local de pesos CTranslate2. |
 | `WHISPER_DEVICE` | `cpu` | Dispositivo de Whisper. Usa `cuda` con las bibliotecas NVIDIA compatibles. |
@@ -116,7 +117,7 @@ Para adjuntar archivos, envía `multipart/form-data` con estos campos.
 | `intensity` | Obligatorio. `tranquilo`, `normal` o `directo`. |
 | `text` | Texto opcional de hasta 4000 caracteres. |
 | `screenshot` | Captura opcional en PNG, JPG/JPEG o WebP, de hasta 25 millones de píxeles. |
-| `audio` | Nota de voz opcional en OGG, MP3, WAV o M4A. |
+| `audio` | Nota de voz opcional en OGG, MP3, WAV, M4A o WebM. |
 | `ephemeral` | `true` omite el historial. Por defecto es `false`. |
 
 Envía al menos un campo de contexto entre `text`, `screenshot` y `audio`. La API responde con 415 ante extensiones, tipos MIME o contenidos incompatibles, con 413 al exceder los límites de carga y con 422 ante campos inválidos o contexto insuficiente. Un resultado de modelo inválido devuelve 502, un proveedor no disponible devuelve 503 y el agotamiento del tiempo de espera de un proveedor HTTP u OCR devuelve 504. El historial solo se escribe después de completar el análisis.
