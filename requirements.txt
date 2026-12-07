@@ -1,4 +1,8 @@
+# faster-whisper 1.2 usa av.open(metadata_errors=...), retirado en PyAV 19.
+av>=14,<19
 fastapi>=0.165.2,<1
+faster-whisper>=1.2,<2
+httpx2>=2,<3
 mutagen>=1.47,<2
 pillow>=12,<13
 psycopg[binary]>=3.2,<4

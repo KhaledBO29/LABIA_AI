@@ -1,23 +1,88 @@
+import json
+import sys
 import wave
 from io import BytesIO
+from types import SimpleNamespace
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from core.config import Settings
 from main import create_app
-from services.ai import MockAIService
+from schemas.analysis import AnalysisResponse
+from services.model_client import ChatCompletionsClient
 
 HEALTH = "/api/v1/health"
 ANALYZE = "/api/v1/analyze"
 HISTORY = "/api/v1/history"
 ANALYSIS_FIELDS = {"mode": "limite", "intensity": "directo"}
+REPLIES = [
+    {"approach": "Pausa", "suggested_message": "Voy a tomarme un rato.", "subtext": "Marca una pausa."},
+    {"approach": "Límite", "suggested_message": "Hasta aquí por hoy.", "subtext": "Cierra el tema."},
+    {"approach": "Acuerdo", "suggested_message": "Lo hablamos mañana.", "subtext": "Propone retomarlo."},
+]
+
+
+@pytest.fixture(autouse=True)
+def models(monkeypatch):
+    state = SimpleNamespace(
+        calls=[], whisper=[], reply_content={"replies": REPLIES}, failure=None,
+        chat={
+            "messages": [
+                {"speaker": "Ell@", "text": "¿Ahora sí puedes hablar?"},
+                {"speaker": "Tú", "text": "Necesito espacio."},
+            ],
+            "tone": "duda",
+        },
+        segments=["Ayer me escribió.", "Quiero que me dé espacio.", "Me siento agobiada."],
+    )
+
+    def handle(request):
+        body = json.loads(request.content)
+        state.calls.append((request.url, body))
+        assert request.url.path == "/v1/chat/completions"
+        assert body["response_format"] == {"type": "json_object"}
+        if state.failure == "timeout":
+            raise httpx2.ReadTimeout("detalle privado", request=request)
+        if state.failure == "unavailable":
+            return httpx2.Response(503, json={"error": "detalle privado"})
+        content = state.chat if body["model"] == "vision-test" else state.reply_content
+        return httpx2.Response(
+            200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(content)}}]}
+        )
+
+    def connect(base_url, **kwargs):
+        return ChatCompletionsClient(base_url, transport=httpx2.MockTransport(handle), **kwargs)
+
+    class WhisperStub:
+        def __init__(self, model_name, **kwargs):
+            state.whisper.append(("load", model_name, kwargs))
+
+        def transcribe(self, stream, **kwargs):
+            state.whisper.append(("transcribe", stream.read(4), kwargs))
+            return (SimpleNamespace(text=segment) for segment in state.segments), None
+
+    monkeypatch.setattr("main.ChatCompletionsClient", connect)
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=WhisperStub))
+    return state
 
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(database_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
+    return Settings(
+        _env_file=None,
+        database_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
+        ai_base_url="http://replies.test/v1",
+        vision_base_url="http://vision.test/v1",
+        vision_backend="multimodal",
+        vision_model="vision-test",
+        reply_model="reply-test",
+        whisper_model="base",
+        whisper_device="cpu",
+        whisper_compute_type="int8",
+    )
 
 
 @pytest.fixture
@@ -55,14 +120,31 @@ def test_health_and_cors(client, settings):
     assert response.headers["Access-Control-Allow-Origin"] == origin
 
 
-def test_upload_both_files_and_save_analysis(client, uploads):
+def test_upload_both_files_and_save_analysis(client, uploads, models):
     response = client.post(ANALYZE, data={**ANALYSIS_FIELDS, "text": " Contexto "}, files=uploads)
     assert response.status_code == 200, response.text
     result = response.json()
-    assert result["chat_transcription"].startswith("[Simulación]")
-    assert result["audio_context_summary"].startswith("[Simulación]")
+    assert result["chat_transcription"] == "Ell@: ¿Ahora sí puedes hablar?\nTú: Necesito espacio."
+    assert "Qué pasó antes: Ayer me escribió." in result["audio_context_summary"]
+    assert "Objetivo: Quiero que me dé espacio." in result["audio_context_summary"]
+    assert "Estado de ánimo: Me siento agobiada." in result["audio_context_summary"]
     assert len(result["replies"]) == 3
     assert response.headers["cache-control"] == "no-store"
+
+    (vision_url, vision), (reply_url, reply) = models.calls
+    assert vision_url.host == "vision.test"
+    assert reply_url.host == "replies.test"
+    assert vision["messages"][1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+    assert "Modo (limite)" in reply["messages"][0]["content"]
+    assert "Intensidad (directo)" in reply["messages"][0]["content"]
+    prompt_data = json.loads(reply["messages"][1]["content"])
+    assert prompt_data["texto_usuario"] == "Contexto"
+    assert prompt_data["tono_detectado"] == "duda"
+    assert prompt_data["chat"] == models.chat["messages"]
+    assert prompt_data["audio"]["objetivo"] == "Quiero que me dé espacio."
+    assert models.whisper[0] == ("load", "base", {"device": "cpu", "compute_type": "int8"})
+    assert models.whisper[1][1] == b"RIFF"
+    assert models.whisper[1][2]["language"] == "es"
 
     entry, = client.get(HISTORY).json()
     assert entry["text"] == "Contexto"
@@ -71,9 +153,11 @@ def test_upload_both_files_and_save_analysis(client, uploads):
     assert entry["result"] == result
 
 
-def test_ephemeral_analysis_preserves_existing_history(client, uploads):
+def test_ephemeral_analysis_preserves_existing_history(client, uploads, models):
     saved = client.post(ANALYZE, data={**ANALYSIS_FIELDS, "text": "Consulta guardada"})
     assert saved.status_code == 200
+    assert [body["model"] for _, body in models.calls] == ["reply-test"]
+    assert models.whisper == []
     before = client.get(HISTORY).json()
     assert len(before) == 1
 
@@ -129,14 +213,14 @@ def test_rejects_over_limit_file_and_request(settings, uploads):
 def test_upload_streams_close_after_processing(settings, uploads, fail):
     streams = []
 
-    class RecordingAIService(MockAIService):
+    class RecordingAIService:
         def analyze(self, request, *, screenshot, audio):
             streams.extend([screenshot.stream, audio.stream])
             assert screenshot.stream.read() == uploads["screenshot"][1]
             assert audio.stream.read() == uploads["audio"][1]
             if fail:
                 raise RuntimeError("Error simulado")
-            return super().analyze(request, screenshot=screenshot, audio=audio)
+            return AnalysisResponse(chat_transcription=None, audio_context_summary=None, replies=REPLIES)
 
     app = create_app(settings, ai_service=RecordingAIService())
     with TestClient(app, raise_server_exceptions=False) as client:
@@ -153,6 +237,32 @@ def test_upload_streams_close_after_processing(settings, uploads, fail):
 )
 def test_requires_valid_mode_and_context(client, fields):
     assert client.post(ANALYZE, data=fields).status_code == 422
+    assert client.get(HISTORY).json() == []
+
+
+@pytest.mark.parametrize(
+    ("failure", "status"),
+    [("timeout", 504), ("unavailable", 503), ("malformed", 502), ("duplicate", 502)],
+)
+def test_model_failures_are_sanitized_and_do_not_save_history(client, models, failure, status):
+    models.failure = failure
+    if failure == "malformed":
+        models.reply_content = {"detalle privado": "incorrecto"}
+    if failure == "duplicate":
+        models.reply_content = {"replies": [REPLIES[0]] * 3}
+
+    response = client.post(ANALYZE, data={**ANALYSIS_FIELDS, "text": "Consulta"})
+    assert response.status_code == status
+    assert "detalle privado" not in response.text
+    assert client.get(HISTORY).json() == []
+
+
+def test_empty_media_context_does_not_call_the_reply_model(client, models, uploads):
+    models.chat = {"messages": [], "tone": None}
+    models.segments = ["  "]
+    response = client.post(ANALYZE, data=ANALYSIS_FIELDS, files=uploads)
+    assert response.status_code == 422
+    assert [body["model"] for _, body in models.calls] == ["vision-test"]
     assert client.get(HISTORY).json() == []
 
 
