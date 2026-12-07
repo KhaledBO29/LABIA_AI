@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from schemas.analysis import AnalysisMode, AnalysisRequest, Intensity, ReplyOption
 from schemas.context import AudioContext, ChatMessage, VisionContext
-from services.model_client import ChatCompletionsClient
+from services.model_client import ChatCompletionsClient, InvalidModelOutput
 
 MODE_RULES = {
     AnalysisMode.LIGUE: (
@@ -80,6 +80,39 @@ def _recent_chat(chat: VisionContext) -> list[ChatMessage]:
     return list(reversed(recent))
 
 
+def _basic_replies(request: AnalysisRequest) -> list[ReplyOption]:
+    options = {
+        AnalysisMode.LIGUE: (
+            ("Cálida", "Me gustó hablar contigo. ¿Te gustaría que sigamos la conversación otro día?", "Muestra interés sin presionar."),
+            ("Sencilla", "¿Te animas a tomar un café esta semana? Si no te viene bien, todo bien.", "Propone un plan y deja espacio para responder."),
+            ("Curiosa", "Me caes muy bien. ¿Qué plan te gustaría hacer juntos?", "Abre una conversación con una pregunta."),
+            ("Directa", "Me gustaría conocerte más. ¿Te interesa que salgamos?", "Expresa con claridad lo que busca."),
+        ),
+        AnalysisMode.RECLAMO: (
+            ("Calmada", "Quiero contarte cómo me hizo sentir eso y entender tu perspectiva. ¿Podemos hablarlo?", "Abre el tema sin acusaciones."),
+            ("Concreta", "Esto me incomodó. Me gustaría que acordemos cómo manejarlo la próxima vez.", "Nombra el efecto y pide un cambio claro."),
+            ("Abierta", "Creo que nos entendimos distinto. ¿Podemos aclararlo con calma?", "Invita a revisar el malentendido."),
+            ("Firme", "Para mí es importante que esto no se repita. Necesito que lo hablemos.", "Marca la importancia del tema."),
+        ),
+        AnalysisMode.LIMITE: (
+            ("Amable", "Gracias por entenderme. Esto no me funciona y prefiero que no vuelva a pasar.", "Expresa el límite con respeto."),
+            ("Breve", "No puedo hacerlo esta vez. Espero que puedas respetarlo.", "Dice que no sin justificarse de más."),
+            ("Personal", "Ahora necesito un poco de espacio. Retomo la conversación cuando pueda.", "Comunica una necesidad propia."),
+            ("Firme", "No estoy de acuerdo con eso. Necesito que respetes mi decisión.", "Deja clara la decisión."),
+        ),
+        AnalysisMode.HUMOR: (
+            ("Ligera", "No estaba en mi bingo de hoy, pero aquí estamos. ¿Qué sigue?", "Aligera el momento sin burlarse."),
+            ("Juguetona", "Voy a necesitar un café y una reunión de comité para procesar esto.", "Usa una exageración amistosa."),
+            ("Autocrítica", "Mi plan era improvisar con dignidad; voy por el segundo intento.", "Se ríe de la propia situación."),
+            ("Suave", "Esto merece pausa dramática y luego seguimos. ¿Te parece?", "Propone bajar el ritmo con humor."),
+        ),
+    }
+    return [
+        ReplyOption(approach=approach, suggested_message=message, subtext=subtext)
+        for approach, message, subtext in options[request.mode]
+    ]
+
+
 class ReplyGeneratorService:
     def __init__(self, client: ChatCompletionsClient, model: str):
         self.client = client
@@ -106,12 +139,17 @@ class ReplyGeneratorService:
                 "estado_de_animo": audio.mood[:500] if audio.mood else None,
             }
 
-        result = self.client.complete(
-            model=self.model,
-            system=prompt,
-            content=json.dumps(context, ensure_ascii=False),
-            output=ReplySet,
-            temperature=0.6,
-            max_tokens=1300,
-        )
-        return [ReplyOption(**reply.model_dump()) for reply in result.replies]
+        for temperature in (0.6, 0.9):
+            try:
+                result = self.client.complete(
+                    model=self.model,
+                    system=prompt,
+                    content=json.dumps(context, ensure_ascii=False),
+                    output=ReplySet,
+                    temperature=temperature,
+                    max_tokens=1300,
+                )
+                return [ReplyOption(**reply.model_dump()) for reply in result.replies]
+            except InvalidModelOutput:
+                continue
+        return _basic_replies(request)
