@@ -176,7 +176,7 @@ def test_invalid_context_adjustment_is_returned_as_422(client, extra_fields):
     assert response.status_code == 422
 
 
-def test_protected_analysis_and_history_need_access_token(settings):
+def test_public_analysis_needs_no_login_and_history_remains_protected(settings):
     from fastapi.testclient import TestClient
 
     protected_settings = settings.model_copy(update={
@@ -184,18 +184,15 @@ def test_protected_analysis_and_history_need_access_token(settings):
         "app_session_secret": SecretStr("test-session-secret"),
     })
     with TestClient(create_app(protected_settings)) as protected_client:
-        response = protected_client.post(ANALYZE, data={**ANALYSIS_FIELDS, "text": "Tema publico"})
-        assert response.status_code == 401
+        response = protected_client.post(
+            ANALYZE,
+            data={**ANALYSIS_FIELDS, "ephemeral": "true", "text": "Tema publico"},
+        )
+        assert response.status_code == 200
         assert protected_client.get(HISTORY).status_code == 401
         login = protected_client.post("/api/v1/auth/login", json={"password": "test-password"})
         assert login.status_code == 200
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
-        response = protected_client.post(
-            ANALYZE,
-            data={**ANALYSIS_FIELDS, "ephemeral": "true", "text": "Tema publico"},
-            headers=headers,
-        )
-        assert response.status_code == 200
         assert protected_client.get(HISTORY, headers=headers).json() == []
 
 

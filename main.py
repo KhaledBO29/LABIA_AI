@@ -91,10 +91,8 @@ class _AccessTokenMiddleware:
                     and session_secret is not None
                     and verify_access_token(token, session_secret.get_secret_value())
                 )
-            if not authorized:
-                response = JSONResponse({"detail": "Inicia sesión para usar Labia AI."}, status_code=401)
-                await response(scope, receive, send)
-                return
+            # Public analysis is allowed; the route rate-limits public traffic and
+            # never stores anonymous results. Keep history and other private routes gated.
             scope.setdefault("state", {})["authenticated"] = authorized
             await self.app(scope, receive, send)
             return
