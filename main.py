@@ -82,13 +82,19 @@ class _AccessTokenMiddleware:
         session_secret = self.settings.app_session_secret
         if path == "/api/v1/analyze":
             authorized = password is None and session_secret is None
-            if session_secret is not None:
+            if password is not None or session_secret is not None:
                 headers = {key.lower(): value for key, value in scope.get("headers", [])}
                 authorization = headers.get(b"authorization", b"").decode("latin1")
                 scheme, _, token = authorization.partition(" ")
-                authorized = scheme.lower() == "bearer" and verify_access_token(
-                    token, session_secret.get_secret_value()
+                authorized = (
+                    scheme.lower() == "bearer"
+                    and session_secret is not None
+                    and verify_access_token(token, session_secret.get_secret_value())
                 )
+            if not authorized:
+                response = JSONResponse({"detail": "Inicia sesión para usar Labia AI."}, status_code=401)
+                await response(scope, receive, send)
+                return
             scope.setdefault("state", {})["authenticated"] = authorized
             await self.app(scope, receive, send)
             return

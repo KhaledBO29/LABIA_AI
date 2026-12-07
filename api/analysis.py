@@ -119,7 +119,9 @@ def analyze(
         _close_uploads(image_uploads, audio)
         raise HTTPException(413, "Adjunta un máximo de cinco capturas por consulta.")
 
-    if not request.scope.get("state", {}).get("authenticated", True):
+    authenticated = request.scope.get("state", {}).get("authenticated", True)
+    protected_instance = request.app.state.settings.app_access_password is not None
+    if not authenticated or protected_instance:
         try:
             _check_public_rate_limit(request)
         except HTTPException:
