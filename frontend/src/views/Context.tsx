@@ -1,6 +1,10 @@
-import { ArrowLeft, ImageIcon, Mic, Paperclip, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowLeft, ImageIcon, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AUDIO_TYPES, INTENSITIES, MODES } from '../content'
+import { INTENSITIES, MODES } from '../content'
+import { VoiceInput } from '../components/VoiceInput'
+import { useObjectUrl } from '../hooks/useObjectUrl'
+import { validateFile } from '../media'
 import type { Draft } from '../services/api'
 
 interface Props {
@@ -8,12 +12,22 @@ interface Props {
   update: (update: Partial<Draft>) => void
   busy: boolean
   generate: () => void
+  onError: (message: string) => void
 }
 
-export function Context({ draft, update, busy, generate }: Props) {
+export function Context({ draft, update, busy, generate, onError }: Props) {
+  const screenshot = useObjectUrl(draft.screenshot)
+  const [recording, setRecording] = useState(false)
   const ready = Boolean(draft.screenshot || draft.audio || draft.text.trim())
+
+  function attachAudio(audio: File) {
+    const error = validateFile(audio, 'audio')
+    onError(error)
+    if (!error) update({ audio })
+  }
+
   return (
-    <form className="stack" onSubmit={(event) => { event.preventDefault(); generate() }}>
+    <form className="stack" onSubmit={(event) => { event.preventDefault(); if (ready && !recording && !busy) generate() }}>
       <Link className="back-link" to="/"><ArrowLeft size={17} /> Inicio</Link>
       <header>
         <h1>Contexto del chat</h1>
@@ -22,17 +36,13 @@ export function Context({ draft, update, busy, generate }: Props) {
       <div className="context-grid">
         <div className="stack">
           <section className="card capture-strip">
-            <ImageIcon size={23} />
+            {screenshot ? <img className="capture-thumb" src={screenshot} alt="Captura adjunta" />
+              : <div className="capture-thumb"><ImageIcon size={23} /></div>}
             <div><h2>Captura del chat</h2><p className="muted">{draft.screenshot?.name || 'Sin captura adjunta'}</p></div>
             <Link className="text-link" to="/">{draft.screenshot ? 'Cambiar' : 'Añadir'}</Link>
+            {draft.screenshot && <button type="button" className="icon-button" disabled={busy} aria-label="Quitar captura" onClick={() => update({ screenshot: null })}><X size={18} /></button>}
           </section>
-          <section className="card voice-card">
-            <div className="section-heading"><h2>Nota de voz</h2><Mic size={20} /></div>
-            <label htmlFor="audio-upload" className="action"><Paperclip size={16} /> {draft.audio ? 'Cambiar audio' : 'Adjuntar audio'}</label>
-            <input id="audio-upload" type="file" accept={AUDIO_TYPES} className="sr-only" disabled={busy}
-              onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) update({ audio: file }); event.currentTarget.value = '' }} />
-            {draft.audio && <p className="muted">{draft.audio.name}</p>}
-          </section>
+          <VoiceInput file={draft.audio} attach={attachAudio} clear={() => update({ audio: null })} onError={onError} busy={busy} setRecording={setRecording} />
           <label className="card stack">
             <strong>Contexto escrito</strong>
             <textarea className="field" value={draft.text} maxLength={4000} rows={4} disabled={busy}
@@ -61,7 +71,7 @@ export function Context({ draft, update, busy, generate }: Props) {
             <span><strong>Modo privado</strong><small>Omite esta consulta del historial.</small></span>
             <input type="checkbox" checked={draft.ephemeral} disabled={busy} onChange={(event) => update({ ephemeral: event.target.checked })} />
           </label>
-          <button type="submit" className="action primary generate-button" disabled={!ready || busy}><Sparkles size={19} /> {busy ? 'Generando respuestas…' : 'Generar respuestas ✨'}</button>
+          <button type="submit" className="action primary generate-button" disabled={!ready || busy || recording}><Sparkles size={19} /> {busy ? 'Generando respuestas…' : 'Generar respuestas'}</button>
         </div>
       </div>
     </form>
