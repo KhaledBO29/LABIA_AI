@@ -24,7 +24,7 @@ class AnalysisRequest(BaseModel):
     @field_validator("text")
     @classmethod
     def normalize_text(cls, text: str | None) -> str | None:
-        return text.strip() or None if text is not None else None
+        return (text or "").strip() or None
 
 
 class ReplyOption(BaseModel):
