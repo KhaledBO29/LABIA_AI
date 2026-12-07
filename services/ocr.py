@@ -1,4 +1,5 @@
 import csv
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -70,19 +71,26 @@ def parse_tesseract_tsv(tsv: str, width: int) -> VisionContext:
 
 
 class TesseractOCR:
-    def __init__(self, command: str, language: str, timeout: float):
+    def __init__(
+        self, command: str, language: str, timeout: float, tessdata_prefix: str | None = None
+    ):
         self.command = command
         self.language = language
         self.timeout = timeout
+        self.tessdata_prefix = tessdata_prefix
 
     def extract(self, image_bytes: bytes, width: int) -> VisionContext:
         try:
+            options = {}
+            if self.tessdata_prefix:
+                options["env"] = {**os.environ, "TESSDATA_PREFIX": self.tessdata_prefix}
             result = subprocess.run(
                 [self.command, "stdin", "stdout", "-l", self.language, "--psm", "11", "tsv"],
                 input=image_bytes,
                 capture_output=True,
                 timeout=self.timeout,
                 check=True,
+                **options,
             )
         except subprocess.TimeoutExpired as exc:
             raise ModelTimeout("Se agotó el tiempo de OCR local.") from exc

@@ -64,17 +64,25 @@ class VisionService:
 
         try:
             return self.provider.extract(image_bytes, width)
-        except ModelServiceError:
+        except ModelServiceError as provider_error:
             if self.fallback is None:
                 raise
-        return self.fallback.extract(image_bytes, width)
+        try:
+            return self.fallback.extract(image_bytes, width)
+        except ModelUnavailable:
+            # OCR is an optional fallback in auto mode. Preserve the original
+            # vision error when the local Tesseract installation is unavailable.
+            raise provider_error
 
 
 def build_vision_service(settings: Settings, client: ChatCompletionsClient) -> VisionService:
     if settings.vision_backend == "multimodal":
         return VisionService(MultimodalVision(client, settings.vision_model))
     ocr = TesseractOCR(
-        settings.tesseract_command, settings.tesseract_language, settings.ocr_timeout_seconds
+        settings.tesseract_command,
+        settings.tesseract_language,
+        settings.ocr_timeout_seconds,
+        settings.tessdata_prefix,
     )
     if settings.vision_backend == "ocr":
         return VisionService(ocr)

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     vision_model: str = "qwen2.5vl:7b"
     tesseract_command: str = "tesseract"
     tesseract_language: str = "spa"
+    tessdata_prefix: str | None = None
     ocr_timeout_seconds: PositiveFloat = 20
     whisper_model: str = "base"
     whisper_device: Literal["cpu", "cuda"] = "cpu"
