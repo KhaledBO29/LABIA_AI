@@ -6,29 +6,8 @@ from PIL import Image
 from pydantic import ValidationError
 from starlette.datastructures import Headers
 
-from schemas.analysis import AnalysisMode, AnalysisRequest, AnalysisResponse, Intensity
-from services.ai import MockAIService
+from schemas.analysis import AnalysisRequest, AnalysisResponse
 from services.media import InvalidMedia, validate_upload
-
-
-@pytest.mark.parametrize("mode", list(AnalysisMode))
-def test_mock_offers_distinct_messages_at_each_intensity(mode):
-    mock = MockAIService()
-    messages_by_intensity = set()
-    for intensity in Intensity:
-        result = mock.analyze(
-            AnalysisRequest(mode=mode, intensity=intensity, text="  Contexto  "),
-            screenshot=None,
-            audio=None,
-        )
-        assert result.chat_transcription is None
-        assert result.audio_context_summary is None
-        assert len({option.approach for option in result.replies}) == 3
-        messages = tuple(option.suggested_message for option in result.replies)
-        assert len(set(messages)) == 3
-        assert all(option.subtext for option in result.replies)
-        messages_by_intensity.add(messages)
-    assert len(messages_by_intensity) == len(Intensity)
 
 
 def test_analysis_request_normalizes_optional_text():

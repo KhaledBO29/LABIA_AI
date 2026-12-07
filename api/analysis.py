@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 
 from schemas.analysis import AnalysisMode, AnalysisRequest, AnalysisResponse, Intensity
-from services.ai import AIService
+from services.ai import AIService, NoUsableContext
 from services.history import HistoryRepository
 from services.media import InvalidMedia, MediaInput, MediaTooLarge, validate_upload
+from services.model_client import ModelServiceError, ModelTimeout, ModelUnavailable
 
 router = APIRouter(tags=["analysis"])
 
@@ -31,6 +32,10 @@ def _load_media(upload: UploadFile | None, *, image: bool, max_bytes: int) -> Me
     responses={
         413: {"description": "Carga demasiado grande"},
         415: {"description": "Formato inválido"},
+        422: {"description": "Datos inválidos o contexto insuficiente"},
+        502: {"description": "Respuesta inválida de un modelo"},
+        503: {"description": "Modelo no disponible"},
+        504: {"description": "Tiempo de respuesta del modelo agotado"},
     },
 )
 def analyze(
@@ -53,6 +58,14 @@ def analyze(
         image_input = _load_media(screenshot, image=True, max_bytes=settings.max_image_bytes)
         audio_input = _load_media(audio, image=False, max_bytes=settings.max_audio_bytes)
         result = ai_service.analyze(analysis, screenshot=image_input, audio=audio_input)
+    except NoUsableContext as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except ModelTimeout as exc:
+        raise HTTPException(504, str(exc)) from exc
+    except ModelUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except ModelServiceError as exc:
+        raise HTTPException(502, str(exc)) from exc
     finally:
         try:
             if audio is not None:

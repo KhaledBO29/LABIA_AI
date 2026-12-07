@@ -58,7 +58,7 @@ def parse_tesseract_tsv(tsv: str, width: int) -> VisionContext:
         messages.append(ChatMessage(speaker=speaker, text=text[:3000]))
 
     messages = messages[-80:]
-    tone: ChatTone | None = "neutral" if messages else None
+    tone: ChatTone | None = None
     for message in reversed(messages):
         if message.speaker == "Ell@":
             tone = next(
