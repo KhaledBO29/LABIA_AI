@@ -85,7 +85,7 @@ export const api = {
     const body = new FormData()
     body.append('mode', draft.mode)
     body.append('intensity', draft.intensity)
-    body.append('ephemeral', String(draft.ephemeral))
+    body.append('ephemeral', String(import.meta.env.DEV ? draft.ephemeral : true))
     if (draft.text.trim()) body.append('text', draft.text.trim())
     if (draft.screenshot) body.append('screenshot', draft.screenshot)
     if (draft.audio) body.append('audio', draft.audio)

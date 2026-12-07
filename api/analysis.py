@@ -1,4 +1,7 @@
 from typing import Annotated
+from collections import defaultdict, deque
+from threading import BoundedSemaphore, Lock
+import time
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 
@@ -9,6 +12,31 @@ from services.media import InvalidMedia, MediaInput, MediaTooLarge, validate_upl
 from services.model_client import ModelServiceError, ModelTimeout, ModelUnavailable
 
 router = APIRouter(tags=["analysis"])
+_request_times: dict[str, deque[float]] = defaultdict(deque)
+_request_times_lock = Lock()
+_analysis_slot = BoundedSemaphore(1)
+_RATE_WINDOW_SECONDS = 60 * 60
+_RATE_LIMIT = 10
+
+
+def _check_public_rate_limit(request: Request) -> None:
+    client_ip = request.headers.get("cf-connecting-ip") or (
+        request.client.host if request.client else "unknown"
+    )
+    now = time.monotonic()
+    with _request_times_lock:
+        if len(_request_times) > 5000:
+            for known_ip, known_attempts in list(_request_times.items()):
+                while known_attempts and now - known_attempts[0] > _RATE_WINDOW_SECONDS:
+                    known_attempts.popleft()
+                if not known_attempts:
+                    _request_times.pop(known_ip, None)
+        attempts = _request_times[client_ip]
+        while attempts and now - attempts[0] > _RATE_WINDOW_SECONDS:
+            attempts.popleft()
+        if len(attempts) >= _RATE_LIMIT:
+            raise HTTPException(429, "Límite de uso alcanzado. Prueba de nuevo más tarde.")
+        attempts.append(now)
 
 
 def get_ai_service(request: Request) -> AIService:
@@ -53,6 +81,10 @@ def analyze(
     if analysis.text is None and screenshot is None and audio is None:
         raise HTTPException(422, "Envía texto, una captura o una nota de voz.")
 
+    _check_public_rate_limit(request)
+    if not _analysis_slot.acquire(blocking=False):
+        raise HTTPException(503, "Labia AI está atendiendo otra consulta. Intenta en un momento.")
+
     settings = request.app.state.settings
     try:
         image_input = _load_media(screenshot, image=True, max_bytes=settings.max_image_bytes)
@@ -67,6 +99,7 @@ def analyze(
     except ModelServiceError as exc:
         raise HTTPException(502, str(exc)) from exc
     finally:
+        _analysis_slot.release()
         try:
             if audio is not None:
                 audio.file.close()
@@ -74,7 +107,7 @@ def analyze(
             if screenshot is not None:
                 screenshot.file.close()
 
-    if not ephemeral:
+    if not ephemeral and request.scope.get("state", {}).get("authenticated", False):
         with request.app.state.session_factory() as session:
             HistoryRepository(session).save(analysis, result)
 

@@ -16,10 +16,11 @@ interface Props {
   deleting: string | null
   historyLoading: boolean
   historyError: string
+  historyEnabled: boolean
   sessions: number
 }
 
-export function Home({ screenshot, attach, history, open, remove, deleting, historyLoading, historyError, sessions }: Props) {
+export function Home({ screenshot, attach, history, open, remove, deleting, historyLoading, historyError, historyEnabled, sessions }: Props) {
   const preview = useObjectUrl(screenshot)
   const [dragged, setDragged] = useState(false)
   const depth = useRef(0)
@@ -61,7 +62,7 @@ export function Home({ screenshot, attach, history, open, remove, deleting, hist
         {!screenshot && <p className="paste-hint muted"><Clipboard size={15} /> También puedes pegarla con <kbd>Ctrl</kbd> + <kbd>V</kbd></p>}
         <Link className="text-link" to="/contexto">{screenshot ? 'Ir al contexto' : 'Continuar sin captura'}</Link>
       </section>
-      <section className="stack recent-section" aria-labelledby="recent-title">
+      {historyEnabled && <section className="stack recent-section" aria-labelledby="recent-title">
         <div className="section-heading">
           <h2 id="recent-title">Recientes</h2>
           <Link className="text-link" to="/historial">Ver historial <ArrowRight size={15} /></Link>
@@ -74,7 +75,7 @@ export function Home({ screenshot, attach, history, open, remove, deleting, hist
         <div className="history-grid">
           {history.slice(0, 3).map((entry) => <HistoryCard key={entry.id} entry={entry} open={open} remove={remove} deleting={deleting === entry.id} />)}
         </div>
-      </section>
+      </section>}
     </div>
   )
 }

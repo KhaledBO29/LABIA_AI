@@ -69,8 +69,8 @@ export function Context({ draft, update, busy, generate, onError }: Props) {
           </section>
           <label className="card privacy-toggle">
             <ShieldCheck size={20} />
-            <span><strong>Modo privado</strong><small>Omite esta consulta del historial.</small></span>
-            <input type="checkbox" checked={draft.ephemeral} disabled={busy} onChange={(event) => update({ ephemeral: event.target.checked })} />
+            <span><strong>Modo privado</strong><small>{import.meta.env.DEV ? 'Omite esta consulta del historial.' : 'Las consultas de la versión pública no se guardan.'}</small></span>
+            {import.meta.env.DEV && <input type="checkbox" checked={draft.ephemeral} disabled={busy} onChange={(event) => update({ ephemeral: event.target.checked })} />}
           </label>
           <button type="submit" className="action primary generate-button" disabled={!ready || busy || recording}><Sparkles size={19} /> {busy ? 'Generando respuestas…' : 'Generar respuestas'}</button>
           {busy && <SkeletonCards label="Generando respuestas" count={1} />}

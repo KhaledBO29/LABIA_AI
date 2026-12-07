@@ -80,6 +80,19 @@ class _AccessTokenMiddleware:
 
         password = self.settings.app_access_password
         session_secret = self.settings.app_session_secret
+        if path == "/api/v1/analyze":
+            authorized = password is None and session_secret is None
+            if session_secret is not None:
+                headers = {key.lower(): value for key, value in scope.get("headers", [])}
+                authorization = headers.get(b"authorization", b"").decode("latin1")
+                scheme, _, token = authorization.partition(" ")
+                authorized = scheme.lower() == "bearer" and verify_access_token(
+                    token, session_secret.get_secret_value()
+                )
+            scope.setdefault("state", {})["authenticated"] = authorized
+            await self.app(scope, receive, send)
+            return
+
         if password is not None or session_secret is not None:
             headers = {key.lower(): value for key, value in scope.get("headers", [])}
             authorization = headers.get(b"authorization", b"").decode("latin1")
