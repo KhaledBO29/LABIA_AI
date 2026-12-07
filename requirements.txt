@@ -1,4 +1,5 @@
 fastapi>=0.165.2,<1
+httpx2>=2,<3
 mutagen>=1.47,<2
 pillow>=12,<13
 psycopg[binary]>=3.2,<4

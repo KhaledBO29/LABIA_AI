@@ -1,4 +1,6 @@
-from pydantic import PositiveInt
+from typing import Literal
+
+from pydantic import HttpUrl, PositiveFloat, PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,3 +13,11 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./vibereply.db"
     max_image_bytes: PositiveInt = 10 * 1024 * 1024
     max_audio_bytes: PositiveInt = 25 * 1024 * 1024
+    ai_base_url: HttpUrl = HttpUrl("http://127.0.0.1:11434/v1")
+    ai_api_key: SecretStr | None = None
+    ai_timeout_seconds: PositiveFloat = 120
+    vision_backend: Literal["auto", "multimodal", "ocr"] = "auto"
+    vision_model: str = "qwen2.5vl:3b"
+    tesseract_command: str = "tesseract"
+    tesseract_language: str = "spa"
+    ocr_timeout_seconds: PositiveFloat = 20
