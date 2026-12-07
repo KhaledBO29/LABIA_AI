@@ -9,7 +9,7 @@ from services.model_client import ModelUnavailable
 if TYPE_CHECKING:
     from faster_whisper import WhisperModel
 
-CLAUSE_BOUNDARY = re.compile(r"(?<=[.!?])\s+|[;\n]+|,\s*|\s+pero\s+", re.I)
+CLAUSE_BOUNDARY = re.compile(r"(?<=[.!?])\s+|[;\n]+|,\s*(?:pero\s+)?|\s+pero\s+", re.I)
 EVENT = re.compile(
     r"\b(?:ayer|anoche|antes|hace (?:un|una|dos|tres|varios)|"
     r"me (?:dijo|escribió|llamó|respondió|contó|dejó|preguntó)|"

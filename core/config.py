@@ -17,10 +17,12 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr | None = None
     ai_timeout_seconds: PositiveFloat = 120
     vision_backend: Literal["auto", "multimodal", "ocr"] = "auto"
-    vision_model: str = "qwen2.5vl:3b"
+    vision_base_url: HttpUrl | None = None
+    vision_model: str = "qwen2.5vl:7b"
     tesseract_command: str = "tesseract"
     tesseract_language: str = "spa"
     ocr_timeout_seconds: PositiveFloat = 20
     whisper_model: str = "base"
     whisper_device: Literal["cpu", "cuda"] = "cpu"
     whisper_compute_type: str = "int8"
+    reply_model: str = "qwen2.5:7b"
