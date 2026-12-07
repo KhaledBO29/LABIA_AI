@@ -49,9 +49,17 @@ def analyze(
         raise HTTPException(422, "Envía texto, una captura o una nota de voz.")
 
     settings = request.app.state.settings
-    image_input = _load_media(screenshot, image=True, max_bytes=settings.max_image_bytes)
-    audio_input = _load_media(audio, image=False, max_bytes=settings.max_audio_bytes)
-    result = ai_service.analyze(analysis, screenshot=image_input, audio=audio_input)
+    try:
+        image_input = _load_media(screenshot, image=True, max_bytes=settings.max_image_bytes)
+        audio_input = _load_media(audio, image=False, max_bytes=settings.max_audio_bytes)
+        result = ai_service.analyze(analysis, screenshot=image_input, audio=audio_input)
+    finally:
+        try:
+            if audio is not None:
+                audio.file.close()
+        finally:
+            if screenshot is not None:
+                screenshot.file.close()
 
     if not ephemeral:
         with request.app.state.session_factory() as session:
