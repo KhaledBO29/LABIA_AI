@@ -1,5 +1,5 @@
 import { Flame, Heart, Shield, Smile, Zap } from 'lucide-react'
-import type { Draft, Intensity, Mode } from './services/api'
+import type { Draft, Intensity, Mode, PreferredTone, RelationshipIntent } from './services/api'
 
 export const MODES = [
   { value: 'ligue', label: 'Ligue', badge: 'Coqueteo', icon: Heart },
@@ -9,13 +9,46 @@ export const MODES = [
 ] as const
 
 export const INTENSITIES: { value: Intensity; label: string }[] = [
-  { value: 'tranquilo', label: 'Chill' },
-  { value: 'normal', label: 'Normal' },
+  { value: 'casual', label: 'Casual' },
+  { value: 'sutil', label: 'Sutil' },
+  { value: 'jugueton', label: 'Juguetón' },
+  { value: 'coqueto', label: 'Coqueto' },
+  { value: 'atrevido', label: 'Atrevido' },
+]
+
+export const RELATIONSHIP_INTENTS: { value: RelationshipIntent; label: string }[] = [
+  { value: 'divertirse', label: 'Pasar el rato y divertirme' },
+  { value: 'conocer', label: 'Conocerle y ver qué sucede' },
+  { value: 'seria', label: 'Una relación seria' },
+  { value: 'cita', label: 'Proponer una cita' },
+  { value: 'casual_adultos', label: 'Algo casual (adultos)' },
+  { value: 'amistad_derechos_adultos', label: 'Amistad con derechos (adultos)' },
+  { value: 'amistad', label: 'Solamente amistad' },
+  { value: 'recuperar_conexion', label: 'Recuperar la conexión' },
+  { value: 'resolver_malentendido', label: 'Resolver un malentendido' },
+  { value: 'no_se', label: 'Todavía no lo tengo claro' },
+  { value: 'otro', label: 'Otro objetivo' },
+]
+
+export const PREFERRED_TONES: { value: PreferredTone; label: string }[] = [
+  { value: 'automatico', label: 'Automático' },
+  { value: 'natural', label: 'Natural' },
+  { value: 'divertido', label: 'Divertido' },
+  { value: 'coqueto', label: 'Coqueto' },
+  { value: 'romantico', label: 'Romántico' },
+  { value: 'misterioso', label: 'Misterioso' },
   { value: 'directo', label: 'Directo' },
+  { value: 'seguro', label: 'Seguro' },
+  { value: 'atrevido', label: 'Atrevido' },
+  { value: 'casual', label: 'Casual' },
+  { value: 'empatico', label: 'Empático' },
+  { value: 'serio', label: 'Serio' },
 ]
 
 export const EMPTY_DRAFT: Draft = {
-  mode: 'ligue', intensity: 'normal', text: '', ephemeral: false, screenshot: null, audio: null,
+  mode: 'ligue', intensity: 'jugueton', relationshipIntent: 'no_se', customIntent: '',
+  preferredTone: 'automatico', relationshipStage: 'desconocida', ageStatus: 'desconocida',
+  text: '', ephemeral: false, screenshots: [], audio: null,
 }
 
 export const IMAGE_TYPES = '.png,.jpg,.jpeg,.webp'

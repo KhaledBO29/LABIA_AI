@@ -55,8 +55,8 @@ def create_app(
     app.include_router(
         analysis_router,
         prefix="/api/v1",
-        max_body_size=settings.max_image_bytes + settings.max_audio_bytes + 64 * 1024,
-        form_limits={"max_files": 2, "max_fields": 4, "max_part_size": 16 * 1024},
+        max_body_size=settings.max_image_bytes * 5 + settings.max_audio_bytes + 64 * 1024,
+        form_limits={"max_files": 6, "max_fields": 12, "max_part_size": 16 * 1024},
     )
     app.include_router(history_router, prefix="/api/v1")
     return app

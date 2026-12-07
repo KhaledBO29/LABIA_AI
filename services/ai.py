@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from schemas.analysis import AnalysisRequest, AnalysisResponse
+from schemas.analysis import AnalysisRequest, AnalysisResponse, ConversationPreferences
 from services.audio import AudioContextService
 from services.media import MediaInput
 from services.replies import ReplyGeneratorService
@@ -12,7 +12,7 @@ class AIService(Protocol):
         self,
         request: AnalysisRequest,
         *,
-        screenshot: MediaInput | None,
+        screenshot: MediaInput | list[MediaInput] | None,
         audio: MediaInput | None,
     ) -> AnalysisResponse: ...
 
@@ -33,7 +33,7 @@ class PipelineAIService:
         self,
         request: AnalysisRequest,
         *,
-        screenshot: MediaInput | None,
+        screenshot: MediaInput | list[MediaInput] | None,
         audio: MediaInput | None,
     ) -> AnalysisResponse:
         chat = self.vision.analyze(screenshot) if screenshot is not None else None
@@ -42,8 +42,22 @@ class PipelineAIService:
         if not (request.text or chat_transcription or (audio_context and audio_context.transcript)):
             raise NoUsableContext("La captura y el audio no contienen contexto legible.")
 
+        replies, conversation_analysis = self.replies.generate_contextual(
+            request, chat=chat, audio=audio_context
+        )
         return AnalysisResponse(
             chat_transcription=chat_transcription,
             audio_context_summary=audio_context.summary() if audio_context else None,
-            replies=self.replies.generate(request, chat=chat, audio=audio_context),
+            replies=replies,
+            analysis=conversation_analysis,
+            preferences=ConversationPreferences(
+                relationship_intent=request.relationship_intent,
+                custom_intent=request.custom_intent,
+                preferred_tone=request.preferred_tone,
+                intensity=request.intensity,
+                relationship_stage=request.relationship_stage,
+                age_status=request.age_status,
+            ),
+            warnings=conversation_analysis.safety_flags,
+            requires_clarification=conversation_analysis.clarification_required,
         )

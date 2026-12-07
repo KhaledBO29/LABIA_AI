@@ -12,6 +12,7 @@ class ChatMessage(BaseModel):
 
     speaker: Speaker
     text: NonEmptyText
+    timestamp: str | None = Field(default=None, max_length=32)
 
 
 class VisionContext(BaseModel):

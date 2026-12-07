@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { EMPTY_DRAFT } from './content'
 import { validateFile } from './media'
-import { api, type Draft, type HistoryEntry } from './services/api'
+import { api, type Draft, type HistoryEntry, type ReplyAdjustment } from './services/api'
 import { Context } from './views/Context'
 import { HistoryView } from './views/History'
 import { Home } from './views/Home'
@@ -82,14 +82,23 @@ function AppWorkspace() {
     try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(saved)) } catch { /* Favoritos disponibles durante la sesión. */ }
   }, [saved])
 
-  const attachScreenshot = useCallback((file: File) => {
+  const attachScreenshot = useCallback((files: File | File[]) => {
     if (analysis.current) return
-    const issue = validateFile(file, 'screenshot')
+    const incoming = Array.isArray(files) ? files : [files]
+    const issue = incoming.map((file) => validateFile(file, 'screenshot')).find(Boolean) ?? ''
     setError(issue)
     if (issue) return
-    setDraft((previous) => ({ ...previous, screenshot: file }))
+    const unique = incoming.filter((file, index) =>
+      !draft.screenshots.some((item) => item.name === file.name && item.size === file.size)
+      && incoming.findIndex((item) => item.name === file.name && item.size === file.size) === index,
+    )
+    if (draft.screenshots.length + unique.length > 5) {
+      setError('Puedes adjuntar hasta cinco capturas por consulta.')
+      return
+    }
+    setDraft((previous) => ({ ...previous, screenshots: [...previous.screenshots, ...unique] }))
     navigate('/contexto')
-  }, [navigate])
+  }, [draft.screenshots, navigate])
 
   useEffect(() => {
     if (pathname !== '/' && pathname !== '/contexto') return
@@ -109,7 +118,7 @@ function AppWorkspace() {
   }
 
   async function run(input: Draft) {
-    if (analysis.current || !(input.text.trim() || input.screenshot || input.audio)) return
+    if (analysis.current || !(input.text.trim() || input.screenshots.length || input.audio)) return
     const controller = new AbortController()
     analysis.current = controller
     setBusy(true)
@@ -129,10 +138,53 @@ function AppWorkspace() {
     }
   }
 
+  async function adjustReply(index: number, kind: ReplyAdjustment) {
+    const source = result?.result.replies[index]
+    if (analysis.current || !lastDraft || !source) return
+    const controller = new AbortController()
+    analysis.current = controller
+    setBusy(true)
+    setError('')
+    try {
+      const updated = await api.analyze(lastDraft, controller.signal, {
+        kind,
+        target: source.suggested_message,
+      })
+      const replacement = updated.replies[0]
+      if (!replacement) throw new Error('No recibimos una nueva versión de la respuesta.')
+      setResult((previous) => previous ? {
+        ...previous,
+        result: {
+          ...previous.result,
+          replies: previous.result.replies.map((reply, current) => current === index ? replacement : reply),
+          analysis: updated.analysis ?? previous.result.analysis,
+          warnings: updated.warnings ?? previous.result.warnings,
+        },
+      } : previous)
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'No se pudo ajustar la respuesta.')
+    } finally {
+      analysis.current = null
+      setBusy(false)
+    }
+  }
+
   function open(entry: HistoryEntry) {
     setResult({ result: entry.result, mode: entry.mode, intensity: entry.intensity })
     const text = [entry.text, entry.result.chat_transcription, entry.result.audio_context_summary].filter(Boolean).join('\n\n').slice(0, 4000)
-    setLastDraft(text.trim() ? { ...EMPTY_DRAFT, text, mode: entry.mode, intensity: entry.intensity, ephemeral: draft.ephemeral } : null)
+    const preferences = entry.result.preferences
+    setLastDraft(text.trim() ? {
+      ...EMPTY_DRAFT,
+      text,
+      mode: entry.mode,
+      intensity: preferences?.intensity ?? entry.intensity,
+      relationshipIntent: preferences?.relationship_intent ?? EMPTY_DRAFT.relationshipIntent,
+      customIntent: preferences?.custom_intent ?? '',
+      preferredTone: preferences?.preferred_tone ?? EMPTY_DRAFT.preferredTone,
+      relationshipStage: preferences?.relationship_stage ?? EMPTY_DRAFT.relationshipStage,
+      ageStatus: preferences?.age_status ?? EMPTY_DRAFT.ageStatus,
+      ephemeral: draft.ephemeral,
+    } : null)
     setError('')
     navigate('/resultados')
   }
@@ -168,9 +220,9 @@ function AppWorkspace() {
       <main id="main" className="page">
         {error && <p className="alert" role="alert">{error}</p>}
         <Routes>
-          <Route path="/" element={<Home screenshot={draft.screenshot} attach={attachScreenshot} history={entries} historyLoading={historyLoading} historyError={historyError} historyEnabled={import.meta.env.DEV} sessions={sessions} {...historyProps} />} />
+          <Route path="/" element={<Home screenshot={draft.screenshots[0] ?? null} screenshotCount={draft.screenshots.length} attach={attachScreenshot} history={entries} historyLoading={historyLoading} historyError={historyError} historyEnabled={import.meta.env.DEV} sessions={sessions} {...historyProps} />} />
           <Route path="/contexto" element={<Context draft={draft} update={update} busy={busy} generate={() => void run(draft)} onError={setError} />} />
-          <Route path="/resultados" element={<Results data={result} busy={busy} regenerate={lastDraft ? () => void run({ ...lastDraft, ephemeral: lastDraft.ephemeral || draft.ephemeral }) : undefined} />} />
+          <Route path="/resultados" element={<Results data={result} busy={busy} adjustReply={adjustReply} regenerate={lastDraft ? () => void run({ ...lastDraft, ephemeral: lastDraft.ephemeral || draft.ephemeral }) : undefined} />} />
           <Route path="/historial" element={import.meta.env.DEV ? <HistoryView entries={entries} busy={historyLoading} error={historyError} saved={saved} toggleSaved={toggleSaved} more={hasMore ? () => void refreshHistory(entries.length) : undefined} {...historyProps} /> : <Navigate to="/" replace />} />
           <Route path="/ajustes" element={
             <div className="stack">

@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import httpx2
 import pytest
+from pydantic import SecretStr
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -151,6 +152,43 @@ def test_upload_both_files_and_save_analysis(client, uploads, models):
     assert entry["mode"] == ANALYSIS_FIELDS["mode"]
     assert entry["intensity"] == ANALYSIS_FIELDS["intensity"]
     assert entry["result"] == result
+
+
+def test_multiple_screenshots_are_merged_in_order_without_duplicated_messages(client, uploads, models):
+    files = [("screenshots", uploads["screenshot"]), ("screenshots", uploads["screenshot"])]
+    response = client.post(ANALYZE, data=ANALYSIS_FIELDS, files=files)
+    assert response.status_code == 200, response.text
+    assert response.json()["chat_transcription"].count("Ell@:") == 1
+    assert [body["model"] for _, body in models.calls] == ["vision-test", "vision-test", "reply-test"]
+
+
+@pytest.mark.parametrize(
+    "extra_fields",
+    [
+        {"relationship_intent": "otro"},
+        {"reply_adjustment": "shorter"},
+    ],
+)
+def test_invalid_context_adjustment_is_returned_as_422(client, extra_fields):
+    response = client.post(ANALYZE, data={**ANALYSIS_FIELDS, "text": "Contexto", **extra_fields})
+    assert response.status_code == 422
+
+
+def test_public_analysis_does_not_save_history_and_history_needs_access_token(settings):
+    from fastapi.testclient import TestClient
+
+    protected_settings = settings.model_copy(update={
+        "app_access_password": SecretStr("test-password"),
+        "app_session_secret": SecretStr("test-session-secret"),
+    })
+    with TestClient(create_app(protected_settings)) as protected_client:
+        response = protected_client.post(ANALYZE, data={**ANALYSIS_FIELDS, "text": "Tema publico"})
+        assert response.status_code == 200
+        assert protected_client.get(HISTORY).status_code == 401
+        login = protected_client.post("/api/v1/auth/login", json={"password": "test-password"})
+        assert login.status_code == 200
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        assert protected_client.get(HISTORY, headers=headers).json() == []
 
 
 def test_ephemeral_analysis_preserves_existing_history(client, uploads, models):

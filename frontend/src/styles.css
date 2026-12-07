@@ -177,10 +177,17 @@ kbd { padding: 1px 3px; border-radius: 4px; background: #ffffff12; font: inherit
 .audio-preview > audio { width: 100%; min-width: 0; height: 40px; }
 .attachment-button { justify-self: center; cursor: pointer; }
 .attachment-button:focus-within { outline: 2px solid #b18bff; outline-offset: 3px; }
+.screenshot-manager .section-heading { align-items: flex-start; }
+.screenshot-list { display: grid; gap: .55rem; }
+.screenshot-item { display: flex; align-items: center; gap: .45rem; padding: .55rem; }
+.screenshot-item .capture-thumb { width: 52px; height: 52px; flex: none; }
+.screenshot-name { min-width: 0; flex: 1; overflow-wrap: anywhere; color: var(--text); font-size: .8rem; }
+.capture-empty { display: flex; align-items: center; gap: .6rem; min-height: 55px; color: var(--soft); }
 .field {
   width: 100%; resize: vertical; padding: .75rem; color: var(--text);
   background: var(--surface-raised); border: 1px solid var(--stroke); border-radius: .75rem; font-size: .93rem;
 }
+.field option { background: var(--surface); color: var(--text); }
 .field::placeholder, .search-field input::placeholder { color: #aaa2b5; }
 .privacy-toggle { cursor: pointer; color: var(--soft); }
 .privacy-toggle > span { flex: 1; }

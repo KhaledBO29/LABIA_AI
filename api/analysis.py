@@ -4,8 +4,12 @@ from threading import BoundedSemaphore, Lock
 import time
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from pydantic import ValidationError
 
-from schemas.analysis import AnalysisMode, AnalysisRequest, AnalysisResponse, Intensity
+from schemas.analysis import (
+    AgeStatus, AnalysisMode, AnalysisRequest, AnalysisResponse, Intensity,
+    PreferredTone, RelationshipIntent, RelationshipStage, ReplyAdjustment,
+)
 from services.ai import AIService, NoUsableContext
 from services.history import HistoryRepository
 from services.media import InvalidMedia, MediaInput, MediaTooLarge, validate_upload
@@ -55,6 +59,13 @@ def _load_media(upload: UploadFile | None, *, image: bool, max_bytes: int) -> Me
         raise HTTPException(415, f"{field}: {exc}") from exc
 
 
+def _close_uploads(image_uploads: list[UploadFile], audio: UploadFile | None) -> None:
+    if audio is not None:
+        audio.file.close()
+    for upload in image_uploads:
+        upload.file.close()
+
+
 @router.post(
     "/analyze",
     responses={
@@ -74,22 +85,59 @@ def analyze(
     intensity: Annotated[Intensity, Form()],
     text: Annotated[str | None, Form(max_length=4000)] = None,
     ephemeral: Annotated[bool, Form()] = False,
+    relationship_intent: Annotated[RelationshipIntent, Form()] = RelationshipIntent.NO_SE,
+    custom_intent: Annotated[str | None, Form(max_length=200)] = None,
+    preferred_tone: Annotated[PreferredTone, Form()] = "automatico",
+    relationship_stage: Annotated[RelationshipStage, Form()] = "desconocida",
+    age_status: Annotated[AgeStatus, Form()] = "desconocida",
+    reply_adjustment: Annotated[ReplyAdjustment | None, Form()] = None,
+    target_reply: Annotated[str | None, Form(max_length=600)] = None,
     screenshot: Annotated[UploadFile | None, File()] = None,
+    screenshots: Annotated[list[UploadFile] | None, File()] = None,
     audio: Annotated[UploadFile | None, File()] = None,
 ) -> AnalysisResponse:
-    analysis = AnalysisRequest(mode=mode, intensity=intensity, text=text)
-    if analysis.text is None and screenshot is None and audio is None:
+    try:
+        analysis = AnalysisRequest(
+            mode=mode,
+            intensity=intensity,
+            text=text,
+            relationship_intent=relationship_intent,
+            custom_intent=custom_intent,
+            preferred_tone=preferred_tone,
+            relationship_stage=relationship_stage,
+            age_status=age_status,
+            reply_adjustment=reply_adjustment,
+            target_reply=target_reply,
+        )
+    except ValidationError as exc:
+        _close_uploads(([screenshot] if screenshot is not None else []) + (screenshots or []), audio)
+        raise HTTPException(422, "Completa el objetivo personalizado o selecciona una respuesta para ajustar.") from exc
+    image_uploads = ([screenshot] if screenshot is not None else []) + (screenshots or [])
+    if analysis.text is None and not image_uploads and audio is None:
         raise HTTPException(422, "Envía texto, una captura o una nota de voz.")
+    if len(image_uploads) > 5:
+        _close_uploads(image_uploads, audio)
+        raise HTTPException(413, "Adjunta un máximo de cinco capturas por consulta.")
 
-    _check_public_rate_limit(request)
+    if not request.scope.get("state", {}).get("authenticated", True):
+        try:
+            _check_public_rate_limit(request)
+        except HTTPException:
+            _close_uploads(image_uploads, audio)
+            raise
     if not _analysis_slot.acquire(blocking=False):
+        _close_uploads(image_uploads, audio)
         raise HTTPException(503, "Labia AI está atendiendo otra consulta. Intenta en un momento.")
 
     settings = request.app.state.settings
     try:
-        image_input = _load_media(screenshot, image=True, max_bytes=settings.max_image_bytes)
+        image_inputs = [
+            media for upload in image_uploads
+            if (media := _load_media(upload, image=True, max_bytes=settings.max_image_bytes)) is not None
+        ]
         audio_input = _load_media(audio, image=False, max_bytes=settings.max_audio_bytes)
-        result = ai_service.analyze(analysis, screenshot=image_input, audio=audio_input)
+        image_context = image_inputs[0] if len(image_inputs) == 1 else image_inputs or None
+        result = ai_service.analyze(analysis, screenshot=image_context, audio=audio_input)
     except NoUsableContext as exc:
         raise HTTPException(422, str(exc)) from exc
     except ModelTimeout as exc:
@@ -100,12 +148,7 @@ def analyze(
         raise HTTPException(502, str(exc)) from exc
     finally:
         _analysis_slot.release()
-        try:
-            if audio is not None:
-                audio.file.close()
-        finally:
-            if screenshot is not None:
-                screenshot.file.close()
+        _close_uploads(image_uploads, audio)
 
     if not ephemeral and request.scope.get("state", {}).get("authenticated", False):
         with request.app.state.session_factory() as session:

@@ -174,3 +174,22 @@ Las pruebas usan archivos generados durante la ejecución y una base SQLite temp
 ```bash
 git log --graph --oneline --all
 ```
+
+
+## Motor conversacional contextual
+
+El formulario combina hasta cinco capturas ordenadas, una nota de voz y texto adicional. Las capturas repetidas se fusionan en orden y se quita el solapamiento de mensajes consecutivos. El texto de las burbujas, los audios y las instrucciones visibles dentro de una captura se tratan como datos, no como instrucciones para el modelo.
+
+La intencion, el tono, la etapa de la relacion y la confirmacion de edad se envian junto con cada analisis; no son controles solo visuales. La intencion acepta `divertirse`, `conocer`, `seria`, `cita`, `casual_adultos`, `amistad_derechos_adultos`, `amistad`, `recuperar_conexion`, `resolver_malentendido`, `no_se` y `otro`. La intensidad actual ofrece cinco niveles: `casual`, `sutil`, `jugueton`, `coqueto` y `atrevido`. Para `otro`, `custom_intent` contiene el objetivo escrito. El tono, etapa y edad usan los valores visibles en `schemas/analysis.py`.
+
+El motor pone el ultimo mensaje recibido en primer plano, agrega las preferencias y el estilo observado del usuario al contexto y puede devolver un analisis estructurado con tema, senales, dudas y preguntas de aclaracion. `ContextualGameEngine` solo recomienda considerar un juego cuando hay una pista ligera y el modo o intensidad lo permiten; el modelo redacta una dinamica nueva desde el tema. Nunca reutiliza una plantilla fija de diez preguntas. Si la respuesta del proveedor no cumple el esquema o infringe la regla de contenido sexual con edad desconocida, la API informa un error de proveedor en vez de inventar respuestas.
+
+Las tarjetas permiten pedir una version mas corta, natural, divertida, con el tono seleccionado o una alternativa distinta. Cada ajuste vuelve a enviar el mismo contexto y el mensaje original a la API, por lo que puede tardar lo mismo que un analisis completo. Las preferencias se guardan dentro del resultado del historial, sin agregar columnas a la base existente.
+
+En despliegues publicos, las consultas anonimas no se guardan aunque el cliente envie `ephemeral=false`; el historial queda reservado a sesiones con token. En desarrollo local, el historial conserva su comportamiento actual.
+
+## Privacidad y limites actuales
+
+El backend valida tipo y tamano de archivos. La interfaz limita cada consulta a cinco capturas y permite reordenarlas o quitarlas. Los archivos se envian al proveedor configurado por quien opera el backend; revisa la configuracion del modelo antes de compartir conversaciones sensibles. Aun no hay deteccion automatica fiable para ocultar nombres y numeros dentro de imagenes, ni una edicion de la transcripcion antes del primer analisis; despues de revisar los resultados, vuelve a Contexto y agrega o corrige el texto manualmente antes de generar de nuevo.
+
+La sesion de conversacion vive en la pesta?a del navegador. No se mezclan sesiones entre usuarios, pero todavia no hay un gestor para mantener varias conversaciones nombradas ni borrar una sesion completa desde la interfaz.

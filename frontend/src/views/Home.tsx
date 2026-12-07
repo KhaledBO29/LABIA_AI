@@ -9,7 +9,8 @@ import type { HistoryEntry } from '../services/api'
 
 interface Props {
   screenshot: File | null
-  attach: (file: File) => void
+  screenshotCount: number
+  attach: (files: File | File[]) => void
   history: HistoryEntry[]
   open: (entry: HistoryEntry) => void
   remove: (id: string) => void
@@ -20,7 +21,7 @@ interface Props {
   sessions: number
 }
 
-export function Home({ screenshot, attach, history, open, remove, deleting, historyLoading, historyError, historyEnabled, sessions }: Props) {
+export function Home({ screenshot, screenshotCount, attach, history, open, remove, deleting, historyLoading, historyError, historyEnabled, sessions }: Props) {
   const preview = useObjectUrl(screenshot)
   const [dragged, setDragged] = useState(false)
   const depth = useRef(0)
@@ -46,18 +47,18 @@ export function Home({ screenshot, attach, history, open, remove, deleting, hist
         onDragLeave={() => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setDragged(false) }}
         onDrop={(event) => {
           event.preventDefault(); depth.current = 0; setDragged(false)
-          const file = event.dataTransfer.files[0]
-          if (file) attach(file)
+          const files = [...event.dataTransfer.files]
+          if (files.length) attach(files)
         }}
       >
         {preview ? <img className="upload-preview" src={preview} alt="Vista previa de la captura" />
           : <div className="upload-icon"><ImagePlus size={32} strokeWidth={1.6} /></div>}
         <h2>{screenshot ? 'Captura adjunta' : 'Añade una captura'}</h2>
-        <p className="muted">{screenshot?.name ?? 'Arrastra una imagen PNG, JPG o WebP'}</p>
-        <button type="button" className="action primary" onClick={() => picker.current?.click()}>{screenshot ? 'Cambiar captura' : 'Elegir captura'} <ArrowRight size={18} /></button>
+        <p className="muted">{screenshotCount ? `${screenshotCount} captura${screenshotCount === 1 ? '' : 's'} adjunta${screenshotCount === 1 ? '' : 's'}` : 'Arrastra hasta cinco capturas PNG, JPG o WebP'}</p>
+        <button type="button" className="action primary" onClick={() => picker.current?.click()}>{screenshot ? 'Añadir capturas' : 'Elegir capturas'} <ArrowRight size={18} /></button>
         <input
-          ref={picker} id="image-upload" hidden type="file" accept={IMAGE_TYPES}
-          onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) attach(file); event.currentTarget.value = '' }}
+          ref={picker} id="image-upload" hidden type="file" accept={IMAGE_TYPES} multiple
+          onChange={(event) => { const files = [...(event.currentTarget.files ?? [])]; if (files.length) attach(files); event.currentTarget.value = '' }}
         />
         {!screenshot && <p className="paste-hint muted"><Clipboard size={15} /> También puedes pegarla con <kbd>Ctrl</kbd> + <kbd>V</kbd></p>}
         <Link className="text-link" to="/contexto">{screenshot ? 'Ir al contexto' : 'Continuar sin captura'}</Link>

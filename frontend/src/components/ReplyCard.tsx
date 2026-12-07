@@ -1,30 +1,29 @@
-import { Scissors, Undo2 } from 'lucide-react'
-import { useState } from 'react'
-import type { ReplyOption } from '../services/api'
+import { Laugh, RefreshCw, Scissors, SlidersHorizontal, WandSparkles } from 'lucide-react'
+import type { ReplyAdjustment, ReplyOption } from '../services/api'
 import { CopyButton } from './CopyButton'
 
-const segmenter = new Intl.Segmenter('es', { granularity: 'sentence' })
-
-export function ReplyCard({ reply, ordinal }: { reply: ReplyOption; ordinal: number }) {
-  const [compact, setCompact] = useState(false)
-  const complete = reply.suggested_message.trim()
-  const lead = segmenter.segment(complete).containing(0)?.segment.trim() ?? complete
-  const shorter = lead.length < complete.length
-  const message = compact && shorter ? lead : complete
+export function ReplyCard({ reply, ordinal, adjust, busy = false }: {
+  reply: ReplyOption
+  ordinal: number
+  adjust?: (ordinal: number, kind: ReplyAdjustment) => void
+  busy?: boolean
+}) {
   return (
     <article className={`card reply-card reply-${ordinal % 3}`}>
       <span className="badge"><span className="badge-dot" />{reply.approach}</span>
-      <p className="reply-message">«{message}»</p>
+      <p className="reply-message">&laquo;{reply.suggested_message.trim()}&raquo;</p>
       <p className="muted reply-subtext">{reply.subtext}</p>
+      {reply.context_references && reply.context_references.length > 0 && <p className="muted reply-references">Basada en: {reply.context_references.join(' · ')}</p>}
+      {(reply.tone || reply.intensity) && <small className="muted">{[reply.tone, reply.intensity].filter(Boolean).join(' · ')}</small>}
       <div className="card-actions">
-        <button
-          type="button" className="action" aria-pressed={compact} disabled={!shorter}
-          title={shorter ? undefined : 'Este mensaje tiene una sola frase.'}
-          onClick={() => setCompact(!compact)}
-        >
-          {compact ? <Undo2 size={16} /> : <Scissors size={16} />} {compact ? 'Ver completa' : 'Más corto'}
-        </button>
-        <CopyButton text={message} />
+        {adjust && <>
+          <button type="button" className="action" disabled={busy} onClick={() => adjust(ordinal, 'shorter')}><Scissors size={16} /> M&aacute;s corto</button>
+          <button type="button" className="action" disabled={busy} onClick={() => adjust(ordinal, 'natural')}><WandSparkles size={16} /> M&aacute;s natural</button>
+          <button type="button" className="action" disabled={busy} onClick={() => adjust(ordinal, 'funny')}><Laugh size={16} /> M&aacute;s divertido</button>
+          <button type="button" className="action" disabled={busy} onClick={() => adjust(ordinal, 'tone')}><SlidersHorizontal size={16} /> Ajustar tono</button>
+          <button type="button" className="action" disabled={busy} onClick={() => adjust(ordinal, 'regenerate')}><RefreshCw size={16} /> Regenerar</button>
+        </>}
+        <CopyButton text={reply.suggested_message} />
       </div>
     </article>
   )

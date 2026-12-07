@@ -12,6 +12,7 @@ from PIL import Image
 from schemas.analysis import AnalysisMode, AnalysisRequest, Intensity
 from schemas.context import AudioContext, VisionContext
 from services.audio import AudioContextService, extract_intent
+from services.contextual_game import ContextualGameEngine
 from services.media import MediaInput
 from services.model_client import ChatCompletionsClient, InvalidModelOutput, ModelUnavailable
 from services.ocr import TesseractOCR
@@ -154,3 +155,96 @@ def test_rejects_incomplete_model_outputs(finish_reason):
             )
     finally:
         client.close()
+
+
+def test_reply_prompt_uses_intent_tone_age_and_latest_received_message():
+    captured = {}
+
+    def handle(request):
+        body = json.loads(request.content)
+        captured.update(body)
+        replies = [
+            {"approach": f"Enfoque {i}", "suggested_message": f"Mensaje {i}", "subtext": f"Detalle {i}"}
+            for i in range(1, 4)
+        ]
+        analysis = {
+            "summary": "Hablan de comida.",
+            "last_received_message": "Tengo ganas de salchipapa",
+            "current_topic": "Salchipapa",
+            "observed_tone": "neutral",
+            "relevant_signals": ["Comparte un antojo."],
+            "uncertainties": [],
+            "missing_context": [],
+            "clarification_required": False,
+            "clarification_questions": [],
+            "safety_flags": [],
+        }
+        return httpx2.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({"analysis": analysis, "replies": replies})}}]})
+
+    client = ChatCompletionsClient("http://models.test/v1", timeout=3, transport=httpx2.MockTransport(handle))
+    chat = VisionContext(messages=[
+        {"speaker": "T\u00fa", "text": "Jajaja"},
+        {"speaker": "Ell@", "text": "Tengo ganas de salchipapa"},
+    ], tone="neutral")
+    request = AnalysisRequest(
+        mode="humor", intensity="jugueton", text="Quiero seguir la conversación",
+        relationship_intent="amistad", preferred_tone="divertido",
+        relationship_stage="amistad", age_status="desconocida",
+        reply_adjustment="funny", target_reply="Me gusta comer.",
+    )
+    try:
+        replies, analysis = ReplyGeneratorService(client, "test").generate_contextual(request, chat=chat, audio=None)
+        system = captured["messages"][0]["content"]
+        context = json.loads(captured["messages"][1]["content"])
+        assert "Modo (humor)" in system and "Intensidad (jugueton)" in system
+        assert "ultimo mensaje recibido" in system.casefold()
+        assert context["preferencias"]["objetivo"] == "amistad"
+        assert context["preferencias"]["tono"] == "divertido"
+        assert context["preferencias"]["edad"] == "desconocida"
+        assert context["ultimo_mensaje_recibido"] == "Tengo ganas de salchipapa"
+        assert context["dinamica_contextual"]["considerar_juego"] is True
+        assert context["preferencias"]["respuesta_a_ajustar"] == "Me gusta comer."
+        assert len(replies) == 3
+        assert analysis.last_received_message == "Tengo ganas de salchipapa"
+    finally:
+        client.close()
+
+
+def test_contextual_game_engine_uses_topic_and_respects_boundaries():
+    engine = ContextualGameEngine()
+    playful = AnalysisRequest(mode="humor", intensity="jugueton", text="")
+    boundary = AnalysisRequest(mode="ligue", intensity="jugueton", text="")
+    assert engine.evaluate(playful, "Tengo ganas de salchipapa").consider_game
+    assert not engine.evaluate(boundary, "No quiero seguir con este tema").consider_game
+    assert not engine.evaluate(AnalysisRequest(mode="limite", intensity="jugueton", text=""), "Jajaja").consider_game
+
+
+def test_vision_merges_ordered_screenshots_and_removes_the_overlap():
+    contexts = iter([
+        VisionContext(messages=[
+            {"speaker": "T\u00fa", "text": "Hola"},
+            {"speaker": "Ell@", "text": "Tengo ganas de salchipapa"},
+        ], tone="neutral"),
+        VisionContext(messages=[
+            {"speaker": "Ell@", "text": "Tengo ganas de salchipapa"},
+            {"speaker": "T\u00fa", "text": "Con qué salsas?"},
+            {"speaker": "Ell@", "text": "Con todas"},
+        ], tone="inter\u00e9s"),
+    ])
+
+    class Provider:
+        def extract(self, image_bytes, width):
+            assert image_bytes.startswith(b"\xff\xd8")
+            return next(contexts)
+
+    captures = []
+    for color in ("red", "blue"):
+        stream = BytesIO()
+        Image.new("RGB", (8, 8), color).save(stream, "PNG")
+        stream.seek(0)
+        captures.append(MediaInput(stream, ".png"))
+    result = VisionService(Provider()).analyze(captures)
+    assert [message.text for message in result.messages] == [
+        "Hola", "Tengo ganas de salchipapa", "Con qué salsas?", "Con todas",
+    ]
+    assert result.tone == "inter\u00e9s"

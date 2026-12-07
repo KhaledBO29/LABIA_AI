@@ -1,12 +1,21 @@
 export type Mode = 'ligue' | 'reclamo' | 'limite' | 'humor'
-export type Intensity = 'tranquilo' | 'normal' | 'directo'
+export type Intensity = 'tranquilo' | 'normal' | 'directo' | 'casual' | 'sutil' | 'jugueton' | 'coqueto' | 'atrevido'
+export type RelationshipIntent = 'divertirse' | 'conocer' | 'seria' | 'cita' | 'casual_adultos' | 'amistad_derechos_adultos' | 'amistad' | 'recuperar_conexion' | 'resolver_malentendido' | 'no_se' | 'otro'
+export type PreferredTone = 'automatico' | 'natural' | 'divertido' | 'coqueto' | 'romantico' | 'misterioso' | 'directo' | 'seguro' | 'atrevido' | 'casual' | 'empatico' | 'serio'
+export type RelationshipStage = 'desconocida' | 'conociendose' | 'amistad' | 'saliendo' | 'relacion'
+export type AgeStatus = 'desconocida' | 'ambos_adultos'
 
 export interface Draft {
   mode: Mode
   intensity: Intensity
+  relationshipIntent: RelationshipIntent
+  customIntent: string
+  preferredTone: PreferredTone
+  relationshipStage: RelationshipStage
+  ageStatus: AgeStatus
   text: string
   ephemeral: boolean
-  screenshot: File | null
+  screenshots: File[]
   audio: File | null
 }
 
@@ -14,12 +23,40 @@ export interface ReplyOption {
   approach: string
   suggested_message: string
   subtext: string
+  tone?: string | null
+  intensity?: Intensity | null
+  context_references?: string[]
+}
+export type ReplyAdjustment = 'shorter' | 'natural' | 'funny' | 'tone' | 'regenerate'
+
+export interface ConversationAnalysis {
+  summary: string
+  last_received_message: string | null
+  current_topic: string | null
+  observed_tone: string | null
+  relevant_signals: string[]
+  uncertainties: string[]
+  missing_context: string[]
+  clarification_required: boolean
+  clarification_questions: string[]
+  safety_flags: string[]
 }
 
 export interface AnalysisResponse {
   chat_transcription: string | null
   audio_context_summary: string | null
   replies: ReplyOption[]
+  analysis?: ConversationAnalysis | null
+  preferences?: {
+    relationship_intent: RelationshipIntent
+    custom_intent: string | null
+    preferred_tone: PreferredTone
+    intensity: Intensity
+    relationship_stage: RelationshipStage
+    age_status: AgeStatus
+  } | null
+  warnings?: string[]
+  requires_clarification?: boolean
 }
 
 export interface HistoryEntry {
@@ -81,13 +118,22 @@ export const api = {
   async health(signal?: AbortSignal): Promise<{ status: 'ok' }> {
     return (await request('/health', { signal })).json()
   },
-  async analyze(draft: Draft, signal?: AbortSignal): Promise<AnalysisResponse> {
+  async analyze(draft: Draft, signal?: AbortSignal, adjustment?: { kind: ReplyAdjustment; target: string }): Promise<AnalysisResponse> {
     const body = new FormData()
     body.append('mode', draft.mode)
     body.append('intensity', draft.intensity)
+    body.append('relationship_intent', draft.relationshipIntent)
+    body.append('custom_intent', draft.customIntent)
+    body.append('preferred_tone', draft.preferredTone)
+    body.append('relationship_stage', draft.relationshipStage)
+    body.append('age_status', draft.ageStatus)
+    if (adjustment) {
+      body.append('reply_adjustment', adjustment.kind)
+      body.append('target_reply', adjustment.target)
+    }
     body.append('ephemeral', String(import.meta.env.DEV ? draft.ephemeral : true))
     if (draft.text.trim()) body.append('text', draft.text.trim())
-    if (draft.screenshot) body.append('screenshot', draft.screenshot)
+    for (const screenshot of draft.screenshots) body.append('screenshots', screenshot)
     if (draft.audio) body.append('audio', draft.audio)
     return (await request('/analyze', { method: 'POST', body, signal })).json()
   },

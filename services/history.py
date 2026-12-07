@@ -17,7 +17,7 @@ class HistoryRepository:
         record = AnalysisRecord(
             id=uuid4(),
             created_at=datetime.now(UTC),
-            **request.model_dump(mode="json"),
+            **request.model_dump(mode="json", include={"mode", "intensity", "text"}),
             result=result.model_dump(mode="json"),
         )
         self.session.add(record)
